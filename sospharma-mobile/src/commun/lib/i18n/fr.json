@@ -316,6 +316,8 @@
     "toutes": "Toutes les communes {{deVille}} ({{count}})",
     "autresVilles": "Autres villes",
     "bientot": "Bientôt",
+    "origineCentre": "Distances depuis le centre {{deCommune}}.",
+    "meLocaliser": "Me localiser",
     "aucune": "Aucune zone ne correspond à cette recherche."
   },
   "communes": {

@@ -33,7 +33,8 @@ describe('Écran Pharmacies de garde', () => {
     expect(carte.getByText('Pharmacie de la Paix')).toBeTruthy();
     expect(carte.getByText('De garde, ouverte toute la nuit')).toBeTruthy();
     expect(screen.getByTestId('bloc-garde-plus-proche-details')).toHaveTextContent(/^≈\s0,7 km · ≈\s\d+ min à pied$/);
-    expect(screen.getByTestId('bloc-garde-plus-proche-repere')).toHaveTextContent(/Cocody$/);
+    expect(screen.getByTestId('bloc-garde-plus-proche-repere')).toHaveTextContent('Rue des Jardins, Cocody Danga');
+    expect(screen.getByTestId('bloc-garde-plus-proche-commune')).toHaveTextContent(/Cocody$/);
     // Le conseil, en texte simple, juste au-dessus d'Appeler ; puis la liste, avec les numéros.
     expect(carte.getByText('La nuit, appelez avant de vous déplacer.')).toBeTruthy();
     expect(screen.getByText('Pharmacie des Nations')).toBeTruthy();

@@ -12,7 +12,6 @@ import {
   heure,
   marquerSortieVolontaire,
   positionApproximative,
-  repereEtCommune,
   t,
   telephoneAffiche,
   texteResultatFiltre,
@@ -41,7 +40,7 @@ import {
   ZoneSquelette,
 } from '@/commun/ui';
 import { detailGarde, useTourEnCours } from '@/modules/gardes';
-import { usePaysCourant, useZoneCourante } from '@/modules/territoire';
+import { OrigineDistances, usePaysCourant, useZoneCourante } from '@/modules/territoire';
 
 import { clesPharmacies } from '../api';
 import { AucunResultat } from '../composants/AucunResultat';
@@ -144,7 +143,8 @@ function Accueil() {
       libelleStatut={libelleEtat}
       distanceM={p.distance_m}
       marcheMin={p.marche_min}
-      repere={repereEtCommune(p)}
+      repere={p.adresse}
+      commune={p.commune}
       photoUrl={p.photo_url}
       assurance={p.accepte_mes_assurances === true}
       positionAConfirmer={p.latitude === null}
@@ -168,6 +168,7 @@ function Accueil() {
       <View style={styles.entete}>
         <BarreZone variante="pastille" libelle={libelle} onChanger={() => router.push('/zone')} surFonce testID="barre-zone" />
       </View>
+      <OrigineDistances />
       {surtitre ? (
         <Texte variante="petitFort" couleur={c.vertTendre} testID="surtitre-accueil">
           {surtitre}

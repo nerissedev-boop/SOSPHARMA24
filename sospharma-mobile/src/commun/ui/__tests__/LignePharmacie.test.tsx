@@ -17,6 +17,19 @@ const base = {
   testID: 'l',
 };
 
+/** Échelle du texte imposée ; null : celle du mock Jest de React Native (fontScale 2, soit 200 %). */
+let mockEchelle: number | null = null;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => {
+  const vrai = jest.requireActual('react-native/Libraries/Utilities/useWindowDimensions').default;
+  return {
+    __esModule: true,
+    default: () => (mockEchelle === null ? vrai() : { width: 360, height: 800, scale: 2, fontScale: mockEchelle }),
+  };
+});
+afterEach(() => {
+  mockEchelle = null;
+});
+
 const style = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style);
 
 describe('Ligne de liste imprimée (refonte v2)', () => {
@@ -124,7 +137,8 @@ describe('Carte « la plus proche » (une seule, partout)', () => {
     libelleStatut: 'De garde, ouverte toute la nuit',
     distanceM: 700,
     marcheMin: 9,
-    repere: 'Rue des Jardins · Cocody',
+    repere: 'Rue des Jardins',
+    commune: 'Cocody',
     testID: 'b',
   };
 
@@ -134,7 +148,8 @@ describe('Carte « la plus proche » (une seule, partout)', () => {
     expect(screen.getByText('De garde, ouverte toute la nuit')).toBeTruthy();
     expect(screen.getByTestId('b-statut-24', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByTestId('b-details')).toHaveTextContent('0,7 km · 9 min à pied');
-    expect(screen.getByTestId('b-repere')).toHaveTextContent('Rue des Jardins · Cocody');
+    expect(screen.getByTestId('b-repere')).toHaveTextContent('Rue des Jardins');
+    expect(screen.getByTestId('b-commune')).toHaveTextContent(/Cocody$/);
     expect(screen.getByText('Appeler')).toBeTruthy();
     expect(screen.getByText('Y aller')).toBeTruthy();
     expect(screen.queryByText('Voir la fiche')).toBeNull();
@@ -164,6 +179,28 @@ describe('Carte « la plus proche » (une seule, partout)', () => {
     await rendre(<CartePlusProche {...carte} conseil onAppeler={jest.fn()} />);
     expect(screen.getByText('La nuit, appelez avant de vous déplacer.')).toBeTruthy();
     expect(style('conseil-garde').backgroundColor).toBeUndefined();
+  });
+
+  it('longue adresse : repère sur une ligne coupé par « … », commune entière au bout, adresse complète à l’oral', async () => {
+    mockEchelle = 1;
+    const adresse = 'Face au marché, boulevard Latrille, après la station-service, deuxième rue à droite';
+    await rendre(<CartePlusProche {...carte} repere={adresse} onPress={jest.fn()} onAppeler={jest.fn()} />);
+    const repere = screen.getByTestId('b-repere');
+    expect(repere.props.numberOfLines).toBe(1);
+    expect(repere.props.ellipsizeMode).toBe('tail');
+    expect(StyleSheet.flatten(repere.props.style).flexShrink).toBe(1);
+    const commune = screen.getByTestId('b-commune');
+    expect(commune).toHaveTextContent('· Cocody');
+    expect(StyleSheet.flatten(commune.props.style).flexShrink).toBe(0);
+    expect(screen.getByRole('button', { name: /, Face au marché, boulevard Latrille, après la station-service, deuxième rue à droite · Cocody$/ })).toBeTruthy();
+  });
+
+  it('texte agrandi (200 %) : la commune passe sous le repère au lieu de le réduire à rien', async () => {
+    mockEchelle = 2;
+    await rendre(<CartePlusProche {...carte} onAppeler={jest.fn()} />);
+    expect(screen.getByTestId('b-commune')).toHaveTextContent(/^Cocody$/);
+    expect(screen.getByTestId('b-commune').props.numberOfLines).toBeUndefined();
+    expect(screen.getByTestId('b-repere').props.numberOfLines).toBe(1);
   });
 
   it('variante compacte (Carte) : sans repère, la commune après la distance', async () => {

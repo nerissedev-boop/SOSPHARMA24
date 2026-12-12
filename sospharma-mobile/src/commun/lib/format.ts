@@ -106,9 +106,9 @@ export function telephoneLocal(numero: string, indicatif?: string): string {
   return (propre.slice(indicatif.length).match(/.{1,2}/g) ?? []).join(' ');
 }
 
-/** "Abidjan" -> "d'Abidjan" ; "Bouaké" -> "de Bouaké" */
+/** "Abidjan" -> "d’Abidjan" ; "Bouaké" -> "de Bouaké" */
 export function de(nom: string): string {
-  return /^[aeiouyàâéèêîôûhAEIOUYÀÂÉÈÊÎÔÛH]/.test(nom) ? `d'${nom}` : `de ${nom}`;
+  return /^[aeiouyàâéèêîôûhAEIOUYÀÂÉÈÊÎÔÛH]/.test(nom) ? `d’${nom}` : `de ${nom}`;
 }
 
 /** Initiales pour l'avatar du profil : "Amani Kouadio" -> "AK" */

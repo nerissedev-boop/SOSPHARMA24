@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { comparerDistance, positionApproximative, repereEtCommune, t } from '@/commun/lib';
+import { comparerDistance, positionApproximative, t } from '@/commun/lib';
 import { libelleStatut, tonAffiche } from '@/commun/regles';
 import { CIBLE_TACTILE, espacements, rayons, useTheme } from '@/commun/theme';
 import { avecErrorBoundary, Bouton, CartePlusProche, Ecran, IconeLune, Texte, useNavigationOnglets } from '@/commun/ui';
@@ -56,7 +56,8 @@ function Urgence() {
             libelleStatut={libelleStatut(plusProche, fuseau, 'carte')}
             distanceM={plusProche.distance_m}
             marcheMin={plusProche.marche_min}
-            repere={repereEtCommune(plusProche)}
+            repere={plusProche.adresse}
+            commune={plusProche.commune}
             positionAConfirmer={plusProche.latitude === null}
             positionApproximative={positionApproximative(plusProche)}
             conseil={nuitHoraire}

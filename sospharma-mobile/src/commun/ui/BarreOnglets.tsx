@@ -18,6 +18,14 @@ import { IconeLune, IconeReleves } from './icones/trait';
 import { useReserveBas } from './reserveBas';
 import { Texte } from './Texte';
 
+/**
+ * Rond rouge de l'onglet Urgence : l'ambulance y fait 26, comme les autres icônes. Il remonte de 8 dans
+ * la marge haute de la barre : son libellé reste sur la ligne des autres (4 + 26 + 4 = -8 + 40 + 2) et
+ * la barre garde sa hauteur.
+ */
+const ROND_URGENCE = 40;
+const REMONTEE_URGENCE = 8;
+
 export type CleOnglet = 'accueil' | 'carte' | 'urgence' | 'garde' | 'profil' | 'releves';
 export const ORDRE_ONGLETS: CleOnglet[] = ['accueil', 'carte', 'urgence', 'garde', 'profil'];
 /** Agent terrain connecté : l'onglet « Relevés » (presse-papiers) remplace l'onglet Profil. */
@@ -55,8 +63,9 @@ export function BarreOnglets({ actif, onSelection }: Props) {
       case 'urgence':
         // L'ambulance, comme le SAMU sur l'écran Urgence : un « + » se lirait « ajouter ».
         icone = (
-          <View style={[styles.urgence, { backgroundColor: c.rougeVif }]}>
-            <HiAmbulance24px size={20} color={c.blanc} />
+          <View style={[styles.urgence, { backgroundColor: c.rougeVif }]} testID="onglet-urgence-rond">
+            {/* Variante 24 px : ses traits épais restent lisibles à cette taille, ceux de la 48 px s'amincissent. */}
+            <HiAmbulance24px size={26} color={c.blanc} />
           </View>
         );
         break;
@@ -78,7 +87,7 @@ export function BarreOnglets({ actif, onSelection }: Props) {
         accessibilityRole="tab"
         accessibilityLabel={t(`onglets.${cle}`)}
         accessibilityState={{ selected: estActif }}
-        style={[styles.onglet, { paddingTop: cle === 'urgence' ? 0 : cle === 'garde' || cle === 'releves' ? 6 : 4, gap: cle === 'urgence' ? 3 : 4 }]}
+        style={[styles.onglet, { paddingTop: cle === 'urgence' ? 0 : cle === 'garde' || cle === 'releves' ? 6 : 4, gap: cle === 'urgence' ? 2 : 4 }]}
       >
         {icone}
         <Texte variante={estActif ? 'miniFort' : 'mini'} couleur={teinte} style={estActif ? styles.libelleActif : undefined} compact>
@@ -114,6 +123,13 @@ const styles = StyleSheet.create({
     borderTopRightRadius: rayons.surface,
   },
   onglet: { minWidth: 60, minHeight: 50, alignItems: 'center' },
-  urgence: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  urgence: {
+    width: ROND_URGENCE,
+    height: ROND_URGENCE,
+    borderRadius: ROND_URGENCE / 2,
+    marginTop: -REMONTEE_URGENCE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   libelleActif: { fontFamily: 'PlusJakartaSans_700Bold' },
 });

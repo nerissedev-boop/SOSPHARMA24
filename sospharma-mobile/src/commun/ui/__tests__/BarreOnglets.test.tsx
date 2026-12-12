@@ -1,4 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { rendre } from '../../lib/tests/rendu';
 import { jetonsJour } from '../../theme/jetons';
@@ -23,9 +24,23 @@ function extrait(json: string): string {
 
 describe('Barre d’onglets', () => {
   it('Urgence : l’ambulance blanche dans le rond rouge, pas un « + » qui se lirait « ajouter »', async () => {
-    const ambulance = await rendu(<HiAmbulance24px size={20} color={jetonsJour.blanc} />);
+    const ambulance = await rendu(<HiAmbulance24px size={26} color={jetonsJour.blanc} />);
     await rendre(<BarreOnglets actif="accueil" onSelection={jest.fn()} />);
     expect(JSON.stringify(screen.toJSON())).toContain(extrait(ambulance));
+  });
+
+  it('Urgence : ambulance de 26 comme les autres icônes, rond de 40 remonté de 8, libellé sur la ligne des autres', async () => {
+    await rendre(<BarreOnglets actif="accueil" onSelection={jest.fn()} />);
+    const rond = StyleSheet.flatten(screen.getByTestId('onglet-urgence-rond').props.style);
+    expect(rond).toMatchObject({ width: 40, height: 40, borderRadius: 20, marginTop: -8, backgroundColor: jetonsJour.rougeVif });
+    const icone = screen.getByTestId('onglet-urgence-rond').children[0] as { props: { width?: number } };
+    expect(icone.props.width).toBe(26);
+    // Haut du libellé : marge + icône + écart, identique pour Accueil (4 + 26 + 4) et Urgence (-8 + 40 + 2).
+    const hautLibelle = (testID: string, icone: number, marge = 0) => {
+      const onglet = StyleSheet.flatten(screen.getByTestId(testID).props.style);
+      return onglet.paddingTop + marge + icone + onglet.gap;
+    };
+    expect(hautLibelle('onglet-urgence', 40, -8)).toBe(hautLibelle('onglet-accueil', 26));
   });
 
   it.each([

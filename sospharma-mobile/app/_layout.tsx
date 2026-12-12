@@ -30,7 +30,7 @@ import { useEnregistrementAppareil } from '@/modules/notifications';
 import { useSynchroniserMesAssurances } from '@/modules/pharmacies';
 import { VerificationVisite } from '@/modules/signalements';
 import { useEnvoiAutomatique, useVerifierSessionAgent } from '@/modules/releves';
-import { usePaysCourant, useSynchroniserZone } from '@/modules/territoire';
+import { usePaysCourant, useSuiviPosition, useSynchroniserZone } from '@/modules/territoire';
 
 initialiserSentry();
 installerGestionnaireGlobal();
@@ -47,7 +47,7 @@ function ThemePays({ children }: { children: ReactNode }) {
 }
 
 /**
- * Services de fond : appareil, zone détectée, réaction « zone non couverte »,
+ * Services de fond : appareil, position tenue à jour, zone détectée, réaction « zone non couverte »,
  * synchronisation de « Mes assurances », session et file d'envoi des relevés de l'agent,
  * annonce du passage hors connexion au lecteur d'écran.
  */
@@ -55,6 +55,7 @@ function Services() {
   const reagir = useReactionErreur();
   const surNonCouverte = useCallback((e: unknown) => void reagir(e), [reagir]);
   useEnregistrementAppareil();
+  useSuiviPosition();
   useSynchroniserZone(surNonCouverte);
   useSynchroniserMesAssurances();
   useVerifierSessionAgent();

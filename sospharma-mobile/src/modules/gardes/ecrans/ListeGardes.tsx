@@ -14,7 +14,6 @@ import {
   jourMois,
   marquerSortieVersAutreApp,
   positionApproximative,
-  repereEtCommune,
   signalerErreur,
   t,
   telephoneAffiche,
@@ -248,7 +247,8 @@ function ListeGardes() {
       libelleStatut={libelleStatut(premiere, fuseau, 'carte')}
       distanceM={premiere.distance_m}
       marcheMin={premiere.distance_m !== null && premiere.distance_m < MARCHE_UTILE_M ? premiere.marche_min : null}
-      repere={repereEtCommune(premiere)}
+      repere={premiere.adresse}
+      commune={premiere.commune}
       photoUrl={premiere.photo_url}
       assurance={premiere.accepte_mes_assurances === true}
       positionAConfirmer={premiere.latitude === null}

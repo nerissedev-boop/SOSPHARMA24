@@ -90,7 +90,7 @@ jest.mock('@sentry/react-native', () => ({
 // Position : permission accordée (la démo utilise la position simulée de Cocody).
 jest.mock('expo-location', () => ({
   PermissionStatus: { GRANTED: 'granted', DENIED: 'denied', UNDETERMINED: 'undetermined' },
-  Accuracy: { Balanced: 3, Highest: 5 },
+  Accuracy: { Balanced: 3, High: 4, Highest: 5 },
   getForegroundPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
   requestForegroundPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
   getLastKnownPositionAsync: jest.fn(async () => null),

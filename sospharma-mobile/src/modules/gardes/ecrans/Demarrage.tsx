@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { bornesCourtes, t, usePreferences, useSession } from '@/commun/lib';
 import { jetonsJour } from '@/commun/theme';
 import { avecErrorBoundary, ChargementCroix, Ecran, Logo, Logotype, Texte } from '@/commun/ui';
-import { usePays, usePosition, useZoneCourante } from '@/modules/territoire';
+import { usePays, useZoneCourante } from '@/modules/territoire';
 
 import { usePrechargerTour, useTourEnCours, useVilleSuivie } from '../hooks/useTourEnCours';
 
@@ -34,7 +34,6 @@ function Demarrage() {
   const precharger = usePrechargerTour();
   const { tour, fuseau } = useTourEnCours();
   usePays();
-  usePosition();
   const fait = useRef(false);
   const [lent, setLent] = useState(false);
 

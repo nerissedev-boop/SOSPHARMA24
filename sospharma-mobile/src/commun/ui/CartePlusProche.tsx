@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type 
 import Animated, { Easing, FadeIn, FadeOut, LayoutAnimationConfig, ReduceMotion } from 'react-native-reanimated';
 
 import type { StatutPharmacie } from '../api/schema';
-import { approximatif, distanceKm, environ } from '../lib/format';
+import { approximatif, distanceKm, environ, repereEtCommune } from '../lib/format';
 import { t } from '../lib/i18n';
 import type { TonStatut } from '../regles/libelles';
 import { hauteurs } from '../theme/espacements';
@@ -20,7 +20,10 @@ import { PhotoFondu } from './PhotoFondu';
 import { RepereStatut } from './RepereStatut';
 import { Texte } from './Texte';
 
-/** Au-delà, « Y aller » ne tient plus à côté d'« Appeler » : les deux boutons s'empilent. */
+/**
+ * Au-delà, « Y aller » ne tient plus à côté d'« Appeler » : les deux boutons s'empilent. La commune
+ * passe aussi sous le repère, plutôt que de le réduire à « … ».
+ */
 const ECHELLE_EMPILEMENT = 1.3;
 /**
  * Bandeau photo en tête de carte : hauteur fixe (rien ne saute quand l'image arrive), gardée basse
@@ -102,14 +105,17 @@ type Props = {
   distanceM: number | null;
   /** Temps de marche déjà filtré par l'écran (null au-delà de l'utile). */
   marcheMin: number | null;
-  /** Adresse écrite comme un repère, avec la commune (« Face à la mairie · Cocody »). */
+  /**
+   * Adresse écrite comme un repère (« Face au marché, boulevard Latrille »), sur une ligne coupée
+   * par « … » : une longue adresse ne repousse pas « Appeler ». La commune la suit, toujours entière.
+   */
   repere?: string | null;
   /**
    * Photo de façade validée (`photo_url`), pour reconnaître la devanture en arrivant. Sans photo, rien :
    * pas de devanture dessinée sur la carte. Variante compacte (plan) : vignette de 56 à gauche du nom.
    */
   photoUrl?: string | null;
-  /** Commune ajoutée après la distance quand le repère n'est pas affiché (variante compacte). */
+  /** Commune : au bout de la ligne du repère, ou après la distance quand le repère n'est pas affiché (variante compacte). */
   commune?: string | null;
   /** Variante de la Carte : sans repère, nom un peu plus petit. */
   compacte?: boolean;
@@ -165,6 +171,8 @@ export function CartePlusProche({
   testID,
 }: Props) {
   const { couleurs: c, estNuit } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const communeSousRepere = fontScale >= ECHELLE_EMPILEMENT;
   const [appuyee, setAppuyee] = useState(false);
   const photo = compacte ? null : photoUrl || null;
   const repereVisible = compacte ? null : repere || null;
@@ -179,7 +187,8 @@ export function CartePlusProche({
     assurance ? t('commun.votreAssurance') : null,
     positionAConfirmer ? t('commun.positionAConfirmer') : environ(distance, positionApproximative),
     suiteLue || null,
-    repereVisible,
+    // L'adresse entière : le lecteur d'écran ne s'arrête pas aux « … » de l'écran.
+    repereVisible ? repereEtCommune({ adresse: repereVisible, commune }) : null,
   ]
     .filter(Boolean)
     .join(', ');
@@ -247,9 +256,23 @@ export function CartePlusProche({
             entete
           )}
           {repereVisible ? (
-            <Texte variante="petit" couleur={c.texteSecondaire} testID={testID ? `${testID}-repere` : undefined}>
-              {repereVisible}
-            </Texte>
+            <View style={communeSousRepere ? undefined : styles.ligneRepere}>
+              <Texte
+                variante="petit"
+                couleur={c.texteSecondaire}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                style={styles.repere}
+                testID={testID ? `${testID}-repere` : undefined}
+              >
+                {repereVisible}
+              </Texte>
+              {commune ? (
+                <Texte variante="petit" couleur={c.texteSecondaire} style={styles.commune} testID={testID ? `${testID}-commune` : undefined}>
+                  {communeSousRepere ? commune : `· ${commune}`}
+                </Texte>
+              ) : null}
+            </View>
           ) : null}
           {assurance || positionAConfirmer ? (
             <View style={styles.badges}>
@@ -289,6 +312,10 @@ const styles = StyleSheet.create({
   colonne: { flex: 1, minWidth: 0, gap: 4 },
   haut: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 10, rowGap: 4 },
   nom: { marginTop: 2 },
+  ligneRepere: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  // Le repère cède la place, la commune jamais.
+  repere: { flexShrink: 1 },
+  commune: { flexShrink: 0 },
   chiffres: { fontVariant: ['tabular-nums'] },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   lienFiche: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 2, marginTop: 2 },

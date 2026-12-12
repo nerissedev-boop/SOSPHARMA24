@@ -316,6 +316,8 @@
     "toutes": "All communes in {{ville}} ({{count}})",
     "autresVilles": "Other cities",
     "bientot": "Coming soon",
+    "origineCentre": "Distances from the centre of {{commune}}.",
+    "meLocaliser": "Locate me",
     "aucune": "No area matches this search."
   },
   "communes": {
