@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle } from 'react-native-reanimated';
 
@@ -36,29 +36,13 @@ export function useChargementVisible(actif: boolean, minimum = CHARGEMENT_MINIMU
   return actif || prolonge;
 }
 
-/**
- * Chargement court déclenché à la main (filtre trié sur le téléphone, résultat instantané) :
- * `declencher()` affiche la croix pendant `duree` ms.
- */
-export function useChargementBref(duree = CHARGEMENT_MINIMUM_MS) {
-  const [visible, setVisible] = useState(false);
-  const minuteur = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => {
-    if (minuteur.current) clearTimeout(minuteur.current);
-  }, []);
-  const declencher = useCallback(() => {
-    if (minuteur.current) clearTimeout(minuteur.current);
-    setVisible(true);
-    minuteur.current = setTimeout(() => setVisible(false), duree);
-  }, [duree]);
-  return { visible, declencher };
-}
-
 type Props = {
   /** Côté de la croix (46 dans une zone de liste, 18 dans une pilule). */
   taille?: number;
   /** Halo vert qui s'élargit à chaque battement (désactivé dans les petites tailles). */
   halo?: boolean;
+  /** Couleur de la croix ; vert de la marque par défaut (vert tendre sur un bandeau foncé). */
+  couleur?: string;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 };
@@ -68,8 +52,9 @@ type Props = {
  * Affiché après un appui sur un filtre, le temps que la liste arrive. Immobile si le téléphone
  * demande de supprimer les animations ; annoncé « Chargement » aux lecteurs d'écran.
  */
-export function ChargementCroix({ taille = 46, halo = true, style, testID }: Props) {
+export function ChargementCroix({ taille = 46, halo = true, couleur, style, testID }: Props) {
   const { couleurs: c } = useTheme();
+  const teinte = couleur ?? c.vert;
   const { valeur } = usePulsation(true, { duree: DUREE_BATTEMENT });
   const styleCroix = useAnimatedStyle(() => ({
     transform: [{ scale: interpolate(valeur.get(), [0, 0.3, 0.5, 1], [1, 1.15, 0.95, 1]) }],
@@ -91,11 +76,11 @@ export function ChargementCroix({ taille = 46, halo = true, style, testID }: Pro
       testID={testID}
     >
       {halo ? (
-        <Animated.View style={[styles.halo, { width: taille, height: taille, borderRadius: taille / 2, backgroundColor: c.vert }, styleHalo]} />
+        <Animated.View style={[styles.halo, { width: taille, height: taille, borderRadius: taille / 2, backgroundColor: teinte }, styleHalo]} />
       ) : null}
       <Animated.View style={[{ width: taille, height: taille }, styleCroix]}>
-        <View style={[styles.branche, { left: decalage, width: branche, height: taille, borderRadius: arrondi, backgroundColor: c.vert }]} />
-        <View style={[styles.branche, { top: decalage, width: taille, height: branche, borderRadius: arrondi, backgroundColor: c.vert }]} />
+        <View style={[styles.branche, { left: decalage, width: branche, height: taille, borderRadius: arrondi, backgroundColor: teinte }]} />
+        <View style={[styles.branche, { top: decalage, width: taille, height: branche, borderRadius: arrondi, backgroundColor: teinte }]} />
       </Animated.View>
     </View>
   );

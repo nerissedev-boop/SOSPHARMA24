@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
+import { useAnnonce } from '../lib/annonces';
 import { t } from '../lib/i18n';
 import { CIBLE_TACTILE } from '../theme/espacements';
 import { rayons } from '../theme/rayons';
@@ -8,7 +9,7 @@ import { useTheme } from '../theme/Theme';
 import { policeTexte, type Variante } from '../theme/typographie';
 import { HiGeoLocationOutline, HiPharmacyOutline, HiPhone, HiUiUserProfileOutline } from './icones/healthicons';
 import { IconeBulle, IconeCadenas, IconeCoche, IconeEnveloppe, IconeHorloge, IconeOeil, IconeRecherche } from './icones/trait';
-import { Texte } from './Texte';
+import { AGRANDISSEMENT_MAX, Texte } from './Texte';
 
 /** Icônes des champs de saisie (charte, « Champs de saisie », ajout du 21 oct.). */
 export type IconeChamp = 'email' | 'cadenas' | 'telephone' | 'whatsapp' | 'horloge' | 'pharmacie' | 'profil' | 'recherche' | 'lieu';
@@ -41,11 +42,13 @@ function rendreIconeChamp(nom: IconeChamp, couleur: string, taille: number): Rea
  * aplat vert clair et icône verte. Arrondi de 14 (charte « cartes », 28 oct.), jamais de bordure.
  */
 export function useEtatChamp(valeur: string | undefined, props: Pick<TextInputProps, 'onFocus' | 'onBlur'>) {
-  const { couleurs: c } = useTheme();
+  const { couleurs: c, estNuit } = useTheme();
   const [focus, setFocus] = useState(false);
   const actif = focus || Boolean(valeur && valeur.length > 0);
   return {
     actif,
+    /** Clavier sombre la nuit : un clavier blanc éblouirait au milieu d'un écran foncé (iOS). */
+    clavier: (estNuit ? 'dark' : 'light') as TextInputProps['keyboardAppearance'],
     fond: actif ? c.vertClair : c.champ,
     icone: actif ? c.vert : c.texteTertiaire,
     onFocus: ((e) => {
@@ -97,6 +100,7 @@ export function ChampSaisie({
   const { couleurs: c } = useTheme();
   const etat = useEtatChamp(value, { onFocus, onBlur });
   const [visible, setVisible] = useState(false);
+  useAnnonce(erreur);
   return (
     <View style={styles.champConteneur}>
       {libelleMasque ? null : (
@@ -108,7 +112,7 @@ export function ChampSaisie({
         testID={testID ? `${testID}-fond` : undefined}
         style={[
           styles.champ,
-          { height: hauteur, backgroundColor: etat.fond, paddingLeft: hauteur < 50 ? 12 : 14, paddingRight: motDePasse ? 4 : hauteur < 50 ? 12 : 14, gap: hauteur < 50 ? 10 : 12 },
+          { minHeight: hauteur, backgroundColor: etat.fond, paddingLeft: hauteur < 50 ? 12 : 14, paddingRight: motDePasse ? 4 : hauteur < 50 ? 12 : 14, gap: hauteur < 50 ? 10 : 12 },
         ]}
       >
         <View testID={testID ? `${testID}-icone-${etat.actif ? 'active' : 'inactive'}` : undefined}>
@@ -118,6 +122,8 @@ export function ChampSaisie({
           testID={testID}
           accessibilityLabel={libelle}
           placeholderTextColor={c.texteTertiaire}
+          keyboardAppearance={etat.clavier}
+          maxFontSizeMultiplier={AGRANDISSEMENT_MAX}
           secureTextEntry={motDePasse && !visible}
           autoCapitalize={motDePasse ? 'none' : props.autoCapitalize}
           autoCorrect={motDePasse ? false : props.autoCorrect}
@@ -163,11 +169,13 @@ export function ChampRecherche({ libelle, icone, rendreIcone, hauteur = CIBLE_TA
   const { couleurs: c } = useTheme();
   const etat = useEtatChamp(value, { onFocus, onBlur });
   return (
-    <View style={[styles.recherche, { height: hauteur, backgroundColor: etat.fond }]} testID={props.testID ? `${props.testID}-fond` : undefined}>
+    <View style={[styles.recherche, { minHeight: hauteur, backgroundColor: etat.fond }]} testID={props.testID ? `${props.testID}-fond` : undefined}>
       {rendreIcone ? rendreIcone(etat.icone) : (icone ?? <IconeRecherche size={20} color={etat.icone} />)}
       <TextInput
         accessibilityLabel={libelle}
         placeholderTextColor={c.texteTertiaire}
+        keyboardAppearance={etat.clavier}
+        maxFontSizeMultiplier={AGRANDISSEMENT_MAX}
         returnKeyType="search"
         autoCorrect={false}
         value={value}
@@ -186,6 +194,7 @@ type PropsZoneTexte = Omit<TextInputProps, 'style'> & { libelle: string; lignes?
 export function ZoneTexte({ libelle, lignes = 3, erreur, value, onFocus, onBlur, ...props }: PropsZoneTexte) {
   const { couleurs: c } = useTheme();
   const etat = useEtatChamp(value, { onFocus, onBlur });
+  useAnnonce(erreur);
   return (
     <View style={styles.zoneConteneur}>
       <TextInput
@@ -194,6 +203,8 @@ export function ZoneTexte({ libelle, lignes = 3, erreur, value, onFocus, onBlur,
         numberOfLines={lignes}
         textAlignVertical="top"
         placeholderTextColor={c.texteTertiaire}
+        keyboardAppearance={etat.clavier}
+        maxFontSizeMultiplier={AGRANDISSEMENT_MAX}
         style={[
           styles.zone,
           { backgroundColor: etat.fond, color: c.texte, minHeight: 24 + lignes * 21, fontFamily: policeTexte(400) },
@@ -224,7 +235,8 @@ export function CaseACocher({ coche, onChange, libelle, testID }: PropsCase) {
       accessibilityRole="checkbox"
       accessibilityLabel={libelle}
       accessibilityState={{ checked: coche }}
-      hitSlop={11}
+      // 22 + 2 × 13 = 48 dp de cible.
+      hitSlop={13}
       style={[styles.case, { backgroundColor: coche ? c.vert : c.etapeInactive }]}
     >
       {coche ? <IconeCoche size={16} color={c.blanc} strokeWidth={3} /> : null}
@@ -268,9 +280,11 @@ export function Segments<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: actif }}
             onPress={() => onChange(s.valeur)}
+            // 40 + 4 au-dessus et en dessous (la marge du sélecteur) : 48 dp de cible.
+            hitSlop={{ top: 4, bottom: 4 }}
             style={[styles.segment, { backgroundColor: actif ? c.feuille : 'transparent' }]}
           >
-            <Texte variante="boutonPetit" couleur={actif ? c.texte : c.texteSecondaire}>
+            <Texte variante="boutonPetit" couleur={actif ? c.texte : c.texteSecondaire} compact>
               {s.libelle}
             </Texte>
           </Pressable>
@@ -286,14 +300,14 @@ const styles = StyleSheet.create({
   oeil: { width: CIBLE_TACTILE, height: CIBLE_TACTILE, alignItems: 'center', justifyContent: 'center' },
   recherche: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderRadius: rayons.touche },
   // Pas de contour de focus du navigateur (version web) : l'état actif est rendu par le fond vert clair.
-  saisie: { flex: 1, minWidth: 0, paddingVertical: 0, height: '100%', outlineWidth: 0 },
+  saisie: { flex: 1, minWidth: 0, paddingVertical: 0, alignSelf: 'stretch', outlineWidth: 0 },
   zoneConteneur: { gap: 6 },
   zone: { padding: 12, fontSize: 14, borderRadius: rayons.touche },
   case: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center', borderRadius: rayons.repere },
   radio: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   radioPoint: { width: 8, height: 8, borderRadius: 4 },
   segments: { flexDirection: 'row', padding: 4, gap: 4, borderRadius: rayons.touche },
-  segment: { flex: 1, height: 38, alignItems: 'center', justifyContent: 'center', minHeight: 38, borderRadius: rayons.repere },
+  segment: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40, borderRadius: rayons.repere },
 });
 
 export const HAUTEUR_CIBLE = CIBLE_TACTILE;

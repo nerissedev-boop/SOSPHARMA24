@@ -14,7 +14,7 @@ const DUREE_FERMETURE = 200;
 
 type Props = {
   visible: boolean;
-  /** Fermeture demandée : voile touché, bouton retour d'Android, croix. */
+  /** Fermeture demandée : voile touché, bouton retour d'Android, croix, geste « retour » de VoiceOver. */
   onFermer: () => void;
   titre?: string;
   /** Texte sous le titre (dialogues). */
@@ -34,9 +34,12 @@ type Props = {
 
 /**
  * Feuille du design system, qui monte du bas de l'écran au-dessus d'un voile sombre.
- * Seule forme de fenêtre de l'app (dialogues, partage, éditions, vérification) : même
- * poignée, mêmes marges, même animation, haut arrondi de 24 et aucune bordure (charte « cartes »).
- * La feuille reste affichée le temps de son animation de fermeture.
+ * Seule forme de fenêtre de l'app (dialogues, partage, éditions) : mêmes marges, même animation,
+ * haut arrondi de 24 et aucune bordure (charte « cartes »). La feuille reste affichée le temps de son
+ * animation de fermeture.
+ * Pas de poignée : elle promettait un glissement vers le bas que la feuille ne fait pas (et qui se
+ * battrait avec le défilement du contenu). On ferme par la croix, le voile, le bouton retour, ou le
+ * geste « retour » de VoiceOver (frotter à deux doigts).
  */
 export function Feuille({
   visible,
@@ -117,11 +120,11 @@ export function Feuille({
       <KeyboardAvoidingView behavior="padding" style={styles.bas} pointerEvents="box-none">
         <Animated.View
           accessibilityViewIsModal
+          onAccessibilityEscape={onFermer}
           testID={testID}
           onLayout={(e) => hauteur.set(e.nativeEvent.layout.height)}
           style={[styles.feuille, { backgroundColor: c.feuille, paddingBottom: basSur + 20 }, styleFeuille, style]}
         >
-          <View style={[styles.poignee, { backgroundColor: c.boutonSecondaire }]} />
           {defilement ? (
             <ScrollView style={styles.defilement} contentContainerStyle={styles.contenu} keyboardShouldPersistTaps="handled">
               {corps}
@@ -138,8 +141,7 @@ export function Feuille({
 
 const styles = StyleSheet.create({
   bas: { flex: 1, justifyContent: 'flex-end' },
-  feuille: { maxHeight: '90%', paddingTop: 10, borderTopLeftRadius: rayons.surface, borderTopRightRadius: rayons.surface },
-  poignee: { alignSelf: 'center', width: 40, height: 4, marginBottom: 14, borderRadius: rayons.rond },
+  feuille: { maxHeight: '90%', paddingTop: 24, borderTopLeftRadius: rayons.surface, borderTopRightRadius: rayons.surface },
   defilement: { flexGrow: 0 },
   contenu: { paddingHorizontal: 20, gap: 14 },
   entete: { flexDirection: 'row', alignItems: 'center', gap: 12 },

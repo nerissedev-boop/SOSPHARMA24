@@ -56,7 +56,7 @@ function Carte() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const allerOnglet = useNavigationOnglets();
-  const { couleurs: c, estNuit } = useTheme();
+  const { couleurs: c, estNuit, nuitHoraire } = useTheme();
   const enLigne = useEnLigne();
   const refCarte = useRef<RefCarte>(null);
   const [vue, setVue] = useState<VueCarte | null>(null);
@@ -132,7 +132,7 @@ function Carte() {
   const procheEnCours = useChargementVisible(proches.isPlaceholderData && proches.isFetching);
   const chargementPoints = useChargementVisible(procheEnCours || (cadre.isPlaceholderData && cadre.isFetching));
 
-  const chipsOrdre = estNuit ? (['toutes', 'garde', 'ouvertes'] as const) : (['toutes', 'ouvertes', 'garde'] as const);
+  const chipsOrdre = nuitHoraire ? (['toutes', 'garde', 'ouvertes'] as const) : (['toutes', 'ouvertes', 'garde'] as const);
   const chips = (
     <View style={styles.filtres}>
       {chipsOrdre.map((cle) =>
@@ -421,7 +421,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    height: 32,
+    minHeight: 32,
     paddingHorizontal: 14,
     borderRadius: rayons.rond,
   },

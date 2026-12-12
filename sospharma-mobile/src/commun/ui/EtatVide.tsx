@@ -98,6 +98,6 @@ const styles = StyleSheet.create({
   texte: { maxWidth: 290, lineHeight: 21 },
   suggestions: { alignSelf: 'stretch', gap: 8, marginTop: 10 },
   titreSuggestions: { fontSize: 13 },
-  suggestion: { height: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, borderRadius: rayons.touche },
+  suggestion: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, borderRadius: rayons.touche },
   texteSuggestion: { fontSize: 14 },
 });

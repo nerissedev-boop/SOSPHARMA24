@@ -1,9 +1,13 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import * as ReactNative from 'react-native';
+import { AccessibilityInfo } from 'react-native';
 
-import { useSession } from '@/commun/lib';
-import { rendre } from '@/commun/lib/tests/rendu';
+import { reglerDemo } from '@/commun/api';
+import { usePreferences, useSession } from '@/commun/lib';
+import { fuseauOuIlEstMidi, rendre } from '@/commun/lib/tests/rendu';
 import { jetonsJour, jetonsNuit } from '@/commun/theme/jetons';
 
+import * as api from '../api';
 import Accueil from '../ecrans/Accueil';
 
 const mockRouteur = { push: jest.fn(), navigate: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true };
@@ -25,6 +29,64 @@ describe('Accueil', () => {
     expect(screen.getAllByTestId('bloc-plus-proche')).toHaveLength(1);
     expect(screen.getByTestId('champ-recherche-accueil')).toBeTruthy();
     expect(screen.getAllByTestId(/^ligne-ph_[a-z0-9]+$/)).toHaveLength(5);
+  });
+
+  it('jour : un filtre garde l’ancienne liste et la plus proche à l’écran le temps de la réponse, puis annonce le résultat', async () => {
+    const annonce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => undefined);
+    usePreferences.setState({ filtreRapide: 'toutes' });
+    await rendre(<Accueil />);
+    await screen.findByTestId('bloc-plus-proche');
+    const lignesAvant = screen.getAllByTestId(/^ligne-ph_[a-z0-9]+$/).length;
+    reglerDemo({ latence: 300 });
+    try {
+      await fireEvent.press(screen.getByTestId('filtre-de-garde'));
+      // Réponse en route : rien ne disparaît, pas de croix, « Appeler » reste là, et rien n'est encore annoncé.
+      expect(screen.queryByTestId('chargement-filtre')).toBeNull();
+      expect(screen.getByTestId('bloc-plus-proche')).toBeTruthy();
+      expect(screen.getAllByTestId(/^ligne-ph_[a-z0-9]+$/)).toHaveLength(lignesAvant);
+      expect(annonce).not.toHaveBeenCalled();
+      await waitFor(() =>
+        expect(annonce).toHaveBeenCalledWith(expect.stringMatching(/^\d+ pharmacies? de garde\.( La plus proche\s: .+, \d+,\d km\.)?$/), { queue: true }),
+      );
+      expect(annonce).toHaveBeenCalledTimes(1);
+    } finally {
+      reglerDemo({ latence: 0 });
+      usePreferences.setState({ filtreRapide: 'toutes' });
+      annonce.mockRestore();
+    }
+  });
+
+  it('jour : un filtre dont la requête échoue n’annonce rien de faux', async () => {
+    const annonce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => undefined);
+    usePreferences.setState({ filtreRapide: 'toutes' });
+    await rendre(<Accueil />);
+    await screen.findByTestId('bloc-plus-proche');
+    const lecture = jest.spyOn(api, 'lireProches').mockRejectedValue(new Error('réseau coupé'));
+    try {
+      await fireEvent.press(screen.getByTestId('filtre-de-garde'));
+      await waitFor(() => expect(lecture).toHaveBeenCalled());
+      await act(async () => undefined);
+      expect(annonce).not.toHaveBeenCalled();
+    } finally {
+      lecture.mockRestore();
+      usePreferences.setState({ filtreRapide: 'toutes' });
+      annonce.mockRestore();
+    }
+  });
+
+  it('à midi, téléphone en apparence sombre : palette de nuit, mais la liste de jour reste', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
+    usePreferences.setState({ modeNuit: 'auto' });
+    try {
+      await rendre(<Accueil />, { theme: 'auto', fuseau: fuseauOuIlEstMidi() });
+      expect(await screen.findByTestId('champ-recherche-accueil')).toBeTruthy();
+      expect(screen.getByText(/pharmacies? ouvertes? autour de vous/)).toBeTruthy();
+      expect(screen.queryByText(/Les pharmacies de garde passent en premier/)).toBeNull();
+      expect(screen.queryByTestId('conseil-garde')).toBeNull();
+      expect(screen.getByTestId('defilement-accueil').props.style).toEqual({ backgroundColor: jetonsNuit.fond });
+    } finally {
+      jest.restoreAllMocks();
+    }
   });
 
   it('jour : sous les 5 lignes, « Voir les N pharmacies » ouvre la liste complète', async () => {

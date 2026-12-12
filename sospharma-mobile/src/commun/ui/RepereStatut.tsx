@@ -33,7 +33,7 @@ export function Badge24({ testID = 'badge-24' }: { testID?: string }) {
   const { couleurs: c } = useTheme();
   return (
     <View style={[styles.badge, { backgroundColor: c.rouge }]} testID={testID} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Texte variante="miniFort" couleur={c.texteSurCouleur} style={styles.texteBadge} maxFontSizeMultiplier={1.3}>
+      <Texte variante="miniFort" couleur={c.texteSurCouleur} style={styles.texteBadge} compact>
         24
       </Texte>
     </View>

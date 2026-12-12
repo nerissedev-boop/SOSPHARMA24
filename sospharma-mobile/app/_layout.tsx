@@ -21,6 +21,7 @@ import {
   installerGestionnaireGlobal,
   OPTIONS_PERSISTANCE,
   signalerErreur,
+  useAnnonceHorsConnexion,
   usePreferences,
 } from '@/commun/lib';
 import { FournisseurTheme, policesACharger, useTheme } from '@/commun/theme';
@@ -47,7 +48,8 @@ function ThemePays({ children }: { children: ReactNode }) {
 
 /**
  * Services de fond : appareil, zone détectée, réaction « zone non couverte »,
- * synchronisation de « Mes assurances », session et file d'envoi des relevés de l'agent.
+ * synchronisation de « Mes assurances », session et file d'envoi des relevés de l'agent,
+ * annonce du passage hors connexion au lecteur d'écran.
  */
 function Services() {
   const reagir = useReactionErreur();
@@ -58,6 +60,7 @@ function Services() {
   useVerifierSessionAgent();
   useEnvoiAutomatique();
   useRetourAuDemarrage();
+  useAnnonceHorsConnexion();
   return null;
 }
 
@@ -112,9 +115,11 @@ function Racine() {
     <PersistQueryClientProvider client={clientRequetes} persistOptions={OPTIONS_PERSISTANCE}>
       <ThemePays>
         <Services />
-        <Navigation />
+        {/* Question discrète au retour d'un appel : un toucher dans la navigation l'écarte. */}
+        <VerificationVisite>
+          <Navigation />
+        </VerificationVisite>
         <HoteDialogues />
-        <VerificationVisite />
       </ThemePays>
     </PersistQueryClientProvider>
   );

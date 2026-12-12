@@ -3,7 +3,9 @@ import {
   cancelAnimation,
   Easing,
   Extrapolation,
+  FadeIn,
   FadeInDown,
+  FadeInUp,
   FadeOut,
   interpolate,
   LinearTransition,
@@ -40,10 +42,19 @@ export const DUREES = {
   compteur: 300,
   /** Fondu d'une photo arrivée du réseau. */
   image: 220,
+  /** Liste en attente d'une réponse (filtre changé) : elle pâlit vite, puis revient un peu plus doucement. */
+  attente: 120,
+  retourAttente: 160,
+  /** Question posée en bas d'écran (retour d'appel ou de trajet) : entrée, puis sortie plus brève. */
+  question: 200,
+  sortieQuestion: 140,
 } as const;
 
 /** Courbe des mouvements courts (glissements) : départ vif, arrivée douce. */
 const COURBE_GLISSEMENT = Easing.out(Easing.cubic);
+
+/** Opacité d'une liste dont la nouvelle version est en route : encore lisible, visiblement en attente. */
+const OPACITE_ATTENTE = 0.6;
 
 /** Au-delà, les lignes apparaissent toutes ensemble : une longue liste ne doit pas traîner. */
 const RANG_MAX_CASCADE = 8;
@@ -212,4 +223,40 @@ export function useApparitionImage() {
     opacite.set(withTiming(1, { duration: DUREES.image, reduceMotion: ReduceMotion.System }));
   }, [opacite]);
   return { style, onLoad };
+}
+
+/**
+ * Liste gardée à l'écran pendant qu'arrive la suivante (filtre changé) : elle pâlit à 60 % en
+ * 120 ms, puis revient en 160 ms. Rien ne disparaît : « Appeler » reste à sa place et utilisable.
+ * « Supprimer les animations » : l'opacité change d'un coup.
+ */
+export function useEstompage(enAttente: boolean) {
+  const opacite = useSharedValue(1);
+  useEffect(() => {
+    opacite.set(
+      withTiming(enAttente ? OPACITE_ATTENTE : 1, {
+        duration: enAttente ? DUREES.attente : DUREES.retourAttente,
+        easing: COURBE_GLISSEMENT,
+        reduceMotion: ReduceMotion.System,
+      }),
+    );
+  }, [enAttente, opacite]);
+  return useAnimatedStyle(() => ({ opacity: opacite.get() }));
+}
+
+/**
+ * Question posée en bas d'écran : fondu et montée de 8 points depuis le bas (200 ms), sortie
+ * en fondu (140 ms). « Supprimer les animations » : fondu seul, sans glissement (un fondu ne
+ * donne pas le vertige, et une question qui surgit d'un coup surprendrait).
+ */
+export function entreeQuestion(reduit: boolean) {
+  if (reduit) return FadeIn.duration(DUREES.question).easing(COURBE_GLISSEMENT).reduceMotion(ReduceMotion.Never);
+  return FadeInUp.withInitialValues({ opacity: 0, transform: [{ translateY: 8 }] })
+    .duration(DUREES.question)
+    .easing(COURBE_GLISSEMENT)
+    .reduceMotion(ReduceMotion.Never);
+}
+
+export function sortieQuestion() {
+  return FadeOut.duration(DUREES.sortieQuestion).reduceMotion(ReduceMotion.Never);
 }

@@ -32,6 +32,7 @@ import {
   IconeVoiture,
   PastilleStatut,
   Texte,
+  useReserveBas,
   useRetour,
 } from '@/commun/ui';
 import { CarteBase, PointPosition, Repere, Trace } from '@/commun/ui/carte';
@@ -58,6 +59,7 @@ function Itineraire() {
   const [mode, setMode] = useState<ModeTrajet>('voiture');
   const [inverse, setInverse] = useState(false);
   const [hauteurEnTete, setHauteurEnTete] = useState(150);
+  const reserve = useReserveBas();
 
   if (!fiche) {
     return (
@@ -105,7 +107,8 @@ function Itineraire() {
     const origine = inverse ? destination : (point ?? undefined);
     const cible = inverse && point ? point : destination;
     const ouvrir = (app: AppNavigation) => {
-      if (!inverse) commencerVisite({ id: fiche.id, nom: fiche.nom });
+      // Au retour, « était ouverte ? » : pas avant 5 min, ni avant le temps de trajet estimé s'il est plus long.
+      if (!inverse) commencerVisite({ id: fiche.id, nom: fiche.nom }, 'trajet', choisi?.minutes);
       void ouvrirNavigation(app, cible, mode, origine, fiche.nom);
     };
     alerte(t('itineraire.ouvrirAvec'), t('itineraire.ouvrirAvecTexte'), [
@@ -119,8 +122,8 @@ function Itineraire() {
 
   // Taxi ou proche qui conduit : adresse, commune et lien de position, par WhatsApp ou SMS.
   const envoyerAuChauffeur = async () => {
+    // Pas de question au retour : envoyer l'adresse ne dit pas que l'usager s'est déplacé.
     try {
-      commencerVisite({ id: fiche.id, nom: fiche.nom });
       marquerSortieVersAutreApp();
       await Share.share({ message: messageChauffeur(fiche, pays?.indicatif) });
     } catch (e) {
@@ -191,7 +194,7 @@ function Itineraire() {
         </View>
       </View>
 
-      <View style={[styles.fiche, { backgroundColor: c.feuille, bottom: 20 + insets.bottom }, ombres.fiche]}>
+      <View ref={reserve} style={[styles.fiche, { backgroundColor: c.feuille, bottom: 20 + insets.bottom }, ombres.fiche]}>
         <View style={styles.ligneNom}>
           <View style={styles.flex}>
             <Texte variante="nom">{fiche.nom}</Texte>
@@ -260,7 +263,7 @@ const styles = StyleSheet.create({
   enTete: { position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: 20, paddingBottom: 16, gap: 12 },
   trajet: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   boiteTrajet: { flex: 1, borderRadius: rayons.touche },
-  ligneTrajet: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 },
+  ligneTrajet: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 },
   pointBleu: { width: 12, height: 12, borderRadius: 6, marginHorizontal: 3, shadowOpacity: 0.3, shadowRadius: 3, shadowOffset: { width: 0, height: 0 } },
   texte14: { fontSize: 14, flex: 1 },
   etiquetteDuree: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5 },

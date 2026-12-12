@@ -19,7 +19,7 @@ const CHEVAUCHEMENT = 52;
  */
 function Urgence() {
   const allerOnglet = useNavigationOnglets();
-  const { couleurs: c, estNuit } = useTheme();
+  const { couleurs: c, nuitHoraire } = useTheme();
   const { pays, fuseau } = usePaysCourant();
   const { zone, libelle: libelleZone } = useZoneCourante();
   const { tour } = useTourEnCours();
@@ -58,7 +58,7 @@ function Urgence() {
             marcheMin={plusProche.marche_min}
             repere={repereEtCommune(plusProche)}
             positionAConfirmer={plusProche.latitude === null}
-            conseil={estNuit}
+            conseil={nuitHoraire}
             onPress={() => actions.ouvrir(plusProche)}
             onAppeler={plusProche.telephone ? () => actions.appeler(plusProche) : undefined}
             onYAller={() => actions.itineraire(plusProche)}

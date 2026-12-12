@@ -1,11 +1,24 @@
-export { Texte, type PropsTexte } from './Texte';
+export { AGRANDISSEMENT_COMPACT, AGRANDISSEMENT_MAX, Texte, type PropsTexte } from './Texte';
 export { Ecran } from './Ecran';
 export { Feuille } from './Feuille';
 export { useBarreBas, useMargeBas } from './margeBas';
+export { aDesReservesBas, mesurerReserveBas, useReserveBas } from './reserveBas';
 export { HoteDialogues } from './HoteDialogues';
-export { apparitionLigne, DUREES, transitionListe, useAppui, useApparitionImage, useCompteurAnime, useEnTeteRepliable, usePulsation } from './animations';
+export {
+  apparitionLigne,
+  DUREES,
+  entreeQuestion,
+  sortieQuestion,
+  transitionListe,
+  useAppui,
+  useApparitionImage,
+  useCompteurAnime,
+  useEnTeteRepliable,
+  useEstompage,
+  usePulsation,
+} from './animations';
 export { NombreAnime } from './NombreAnime';
-export { CHARGEMENT_MINIMUM_MS, ChargementCroix, useChargementBref, useChargementVisible } from './ChargementCroix';
+export { CHARGEMENT_MINIMUM_MS, ChargementCroix, useChargementVisible } from './ChargementCroix';
 export { BadgePosition } from './BadgePosition';
 export { FacadeIllustree } from './FacadeIllustree';
 export { PhotoFondu } from './PhotoFondu';

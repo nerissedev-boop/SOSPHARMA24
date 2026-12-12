@@ -5,7 +5,7 @@ import { jetonsJour } from '../../theme/jetons';
 import { BarreOnglets } from '../BarreOnglets';
 import { HiAmbulance24px, HiGeoLocation, HiGeoLocationOutline, HiHome, HiHomeOutline } from '../icones/healthicons';
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), navigate: jest.fn(), back: jest.fn() }) }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), navigate: jest.fn(), back: jest.fn() }), useIsFocused: () => true }));
 
 /** Rendu JSON d'un élément, pour comparer une icône à celle qu'on attend. */
 async function rendu(element: React.ReactElement): Promise<string> {

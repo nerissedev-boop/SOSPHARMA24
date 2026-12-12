@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AppState } from 'react-native';
+import { AppState, useColorScheme } from 'react-native';
 
 import { usePreferences } from '../lib/preferences';
 import { estHeureDeNuit, fuseauAppareil } from '../lib/temps';
@@ -11,10 +11,17 @@ export type NomTheme = 'jour' | 'nuit';
 
 export type Theme = {
   nom: NomTheme;
+  /** Palette de nuit : horaire, choix manuel, ou téléphone en apparence sombre (« auto »). */
   estNuit: boolean;
   /**
-   * Vrai si le thème suit l'horaire (préférence « auto » : nuit de 19:00 à 06:00, heure du pays),
-   * faux s'il est choisi à la main (Profil, bouton de l'Accueil) ou forcé.
+   * Nuit au sens du contenu (gardes en premier, conseil d'appeler avant de se déplacer) : de 19:00
+   * à 06:00, heure du pays, ou mode « nuit » choisi à la main. L'apparence sombre du téléphone ne
+   * change que la palette : à 12:00, les pharmacies ouvertes restent la bonne réponse.
+   */
+  nuitHoraire: boolean;
+  /**
+   * Vrai si le thème suit l'horaire et le téléphone (préférence « auto » : nuit de 19:00 à 06:00, heure
+   * du pays, ou dès que le téléphone est en apparence sombre), faux s'il est choisi à la main ou forcé.
    */
   automatique: boolean;
   couleurs: Jetons;
@@ -23,10 +30,11 @@ export type Theme = {
   typo: typeof variantes;
 };
 
-function construireTheme(nom: NomTheme, automatique: boolean): Theme {
+function construireTheme(nom: NomTheme, automatique: boolean, nuitHoraire = nom === 'nuit'): Theme {
   return {
     nom,
     estNuit: nom === 'nuit',
+    nuitHoraire,
     automatique,
     couleurs: nom === 'nuit' ? jetonsNuit : jetonsJour,
     espacements,
@@ -68,14 +76,16 @@ type Props = {
 export function FournisseurTheme({ children, fuseau, forcer }: Props) {
   const modeNuit = usePreferences((e) => e.modeNuit);
   const maintenant = useMaintenant();
-  // Priorité : thème forcé (tests) > choix manuel (« jour » / « nuit ») > horaire (« auto »).
+  // Téléphone en apparence sombre : un écran clair éblouirait, même à 15 h.
+  const telephoneSombre = useColorScheme() === 'dark';
+  // Priorité : thème forcé (tests) > choix manuel (« jour » / « nuit ») > apparence du téléphone et horaire (« auto »).
   const theme = useMemo(() => {
     if (forcer) return construireTheme(forcer, false);
     if (modeNuit === 'jour') return construireTheme('jour', false);
     if (modeNuit === 'nuit') return construireTheme('nuit', false);
-    const nuit = estHeureDeNuit(maintenant, fuseau ?? fuseauAppareil());
-    return construireTheme(nuit ? 'nuit' : 'jour', true);
-  }, [forcer, modeNuit, maintenant, fuseau]);
+    const nuitHoraire = estHeureDeNuit(maintenant, fuseau ?? fuseauAppareil());
+    return construireTheme(nuitHoraire || telephoneSombre ? 'nuit' : 'jour', true, nuitHoraire);
+  }, [forcer, modeNuit, maintenant, fuseau, telephoneSombre]);
   return <ContexteTheme.Provider value={theme}>{children}</ContexteTheme.Provider>;
 }
 

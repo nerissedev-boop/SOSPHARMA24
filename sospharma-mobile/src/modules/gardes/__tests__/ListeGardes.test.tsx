@@ -1,5 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
-import { FlatList, Linking, Share } from 'react-native';
+import { AccessibilityInfo, FlatList, Linking, Share } from 'react-native';
 
 import { useSession } from '@/commun/lib';
 import { rendre } from '@/commun/lib/tests/rendu';
@@ -24,7 +24,7 @@ describe('Écran Pharmacies de garde', () => {
     expect(await screen.findByText('6 pharmacies ouvertes cette nuit')).toBeTruthy();
     // Période du tour et date de confirmation en tête, dans le bandeau, comme sur la liste de l'Ordre.
     // Le mois du début n'apparaît que si le tour chevauche deux mois (« du sam. 31 oct. au sam. 7 nov. »).
-    expect(screen.getByTestId('garde-periode')).toHaveTextContent(/^Tour du sam\. \d+( \w+\.)? au sam\. \d+ \w+\. · liste confirmée le \d+ \w+\.$/);
+    expect(screen.getByTestId('garde-periode')).toHaveTextContent(/^Tour du sam\. \d+( \p{L}+\.)? au sam\. \d+ \p{L}+\. · liste confirmée le \d+ \p{L}+\.$/u);
     expect(screen.getByTestId('bandeau-garde')).toHaveStyle({ backgroundColor: jetonsJour.bandeauGarde });
     // La même carte que sur l'Accueil : état, nom, distance, repère, puis Appeler et Y aller.
     const carte = within(screen.getByTestId('bloc-garde-plus-proche'));
@@ -53,20 +53,23 @@ describe('Écran Pharmacies de garde', () => {
     ouvrirLien.mockRestore();
   });
 
-  it('filtre « Toute la nuit » : retire les gardes qui ferment à 02:00 et remonte en haut de la liste', async () => {
+  it('filtre « Toute la nuit » : la nouvelle liste tout de suite, sans attente, et remonte en haut', async () => {
     const remonter = jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => undefined);
+    const annonce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => undefined);
     await rendre(<ListeGardes />);
     await screen.findByText('Pharmacie des Nations');
     await fireEvent.press(screen.getByTestId('filtre-garde-nuit'));
     // Filtres collés en haut : la liste remonte là où s'affiche la plus proche du nouveau choix.
     expect(remonter).toHaveBeenCalledWith({ offset: 0, animated: true });
-    // La croix bat un court instant à la place des lignes ; la carte et les filtres ne bougent pas.
-    expect(screen.getByTestId('chargement-filtre')).toBeTruthy();
-    expect(screen.getByTestId('bloc-garde-plus-proche')).toBeTruthy();
-    expect(await screen.findByText('Pharmacie des Oliviers', {}, { timeout: 2000 })).toBeTruthy();
+    // Tri fait sur le téléphone : aucune croix, la carte et les lignes sont là au même rendu.
     expect(screen.queryByTestId('chargement-filtre')).toBeNull();
+    expect(screen.getByTestId('bloc-garde-plus-proche')).toBeTruthy();
+    expect(screen.getByText('Pharmacie des Oliviers')).toBeTruthy();
     expect(screen.queryByText('Pharmacie des Nations')).toBeNull();
+    // Le lecteur d'écran entend le résultat : nombre, plus proche et distance.
+    expect(annonce).toHaveBeenCalledWith(expect.stringMatching(/^\d+ pharmacies? de garde\. La plus proche\s: Pharmacie de la Paix, 0,7 km\.$/), { queue: true });
     remonter.mockRestore();
+    annonce.mockRestore();
   });
 
   it('commune en pastille : toute la pilule ouvre le choix de zone, « Changer » reste lu', async () => {
@@ -87,7 +90,7 @@ describe('Écran Pharmacies de garde', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Partager la liste des pharmacies de garde' }));
     const message = (partage.mock.calls[0]?.[0] as { message: string }).message;
     expect(message).toMatch(/^Pharmacies de garde · /);
-    expect(message).toMatch(/\nTour de garde du sam\. \d+( \w+\.)? au sam\. \d+ \w+\.\n/);
+    expect(message).toMatch(/\nTour de garde du sam\. \d+( \p{L}+\.)? au sam\. \d+ \p{L}+\.\n/u);
     expect(message).toMatch(/• Pharmacie de la Paix \(Cocody\) : \+225 01 23 45 67 89/);
     // Le filtre « Toute la nuit » s'applique aussi au partage.
     expect(message).not.toMatch(/Pharmacie des Nations/);

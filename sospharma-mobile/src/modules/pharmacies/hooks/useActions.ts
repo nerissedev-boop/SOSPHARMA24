@@ -17,7 +17,7 @@ export function useActionsPharmacie() {
       itineraire: (p: Cible) => router.push({ pathname: '/pharmacie/[id]/itineraire', params: { id: p.id } }),
       appeler: (p: Cible) => {
         if (!p.telephone) return alerte(t('commun.appeler'), t('fiche.sansTelephone'));
-        // Au retour dans l'app, on demandera si la pharmacie était ouverte.
+        // Au retour dans l'app, on demandera si la pharmacie a répondu.
         if (p.nom) commencerVisite({ id: p.id, nom: p.nom });
         void appeler(p.telephone, pays?.indicatif);
       },

@@ -6,7 +6,7 @@ import { rendre } from '@/commun/lib/tests/rendu';
 
 import { FeuillePharmacieCarte } from '../composants/FeuillePharmacieCarte';
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), navigate: jest.fn(), back: jest.fn() }) }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), navigate: jest.fn(), back: jest.fn() }), useIsFocused: () => true }));
 
 const pharmacie = {
   id: 'ph_1',

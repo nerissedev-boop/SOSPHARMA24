@@ -381,7 +381,7 @@
     "langueAuto": "Phone language",
     "langueTexte": "The app will return to the home screen in the chosen language.",
     "modeNuit": "Night mode",
-    "modeNuitAuto": "Auto: from 7 pm to 6 am",
+    "modeNuitAuto": "Auto: from 7 pm to 6 am, or when the phone is in dark mode",
     "modes": {
       "auto": "Auto",
       "jour": "Day",
@@ -415,10 +415,22 @@
     "actualiser": "Refresh the search",
     "proposer": "A pharmacy is missing? Suggest it"
   },
+  "annonces": {
+    "gardes_one": "{{count}} on-duty pharmacy.",
+    "gardes_other": "{{count}} on-duty pharmacies.",
+    "ouvertes_one": "{{count}} open pharmacy.",
+    "ouvertes_other": "{{count}} open pharmacies.",
+    "pharmacies_one": "{{count}} pharmacy.",
+    "pharmacies_other": "{{count}} pharmacies.",
+    "plusProche": "Nearest: {{nom}}, {{distance}}.",
+    "plusProcheSansPosition": "Nearest: {{nom}}, location to be confirmed.",
+    "aucune": "No pharmacy for this filter."
+  },
   "horsConnexion": {
     "titre": "Offline",
     "miseAJour": "Offline · updated {{quand}}",
-    "appels": "Calls work without internet."
+    "appels": "Calls work without internet.",
+    "annonce": "Offline. Calls work without internet."
   },
   "notifications": {
     "canal": "On-duty rota"
@@ -728,13 +740,15 @@
     }
   },
   "visite": {
-    "titre": "Was {{nom}} open?",
-    "texte": "Your answer helps others avoid a wasted trip.",
-    "ouverte": "Yes, it was open",
-    "fermee": "No, it was closed",
-    "pasAllee": "I couldn’t go",
-    "precisions": "Reported from the app: found closed after a call or a trip.",
-    "merciTitre": "Thank you",
+    "questionAppel": "Did {{nom}} answer?",
+    "questionTrajet": "Was {{nom}} open?",
+    "oui": "Yes",
+    "non": "No",
+    "pasEncore": "Not yet",
+    "ouiAppelA11y": "Yes, the pharmacy answered",
+    "nonAppelA11y": "No, no answer",
+    "ouiTrajetA11y": "Yes, it was open",
+    "nonTrajetA11y": "No, it was closed",
     "merciTexte": "Your report has been sent. We are checking this pharmacy."
   },
   "temps": {

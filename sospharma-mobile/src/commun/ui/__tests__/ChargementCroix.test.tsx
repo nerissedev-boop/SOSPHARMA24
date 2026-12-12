@@ -1,7 +1,7 @@
 import { act, renderHook, screen } from '@testing-library/react-native';
 
 import { rendre } from '../../lib/tests/rendu';
-import { CHARGEMENT_MINIMUM_MS, ChargementCroix, useChargementBref, useChargementVisible } from '../ChargementCroix';
+import { CHARGEMENT_MINIMUM_MS, ChargementCroix, useChargementVisible } from '../ChargementCroix';
 
 describe('Croix qui bat', () => {
   it('annoncée « Chargement » aux lecteurs d’écran', async () => {
@@ -27,13 +27,5 @@ describe('Durée d’affichage du chargement', () => {
   it('jamais affichée si rien ne charge', async () => {
     const { result } = await renderHook(() => useChargementVisible(false));
     expect(result.current).toBe(false);
-  });
-
-  it('chargement bref : visible puis masqué après la durée', async () => {
-    const { result } = await renderHook(() => useChargementBref(500));
-    await act(() => result.current.declencher());
-    expect(result.current.visible).toBe(true);
-    await act(() => jest.advanceTimersByTime(500));
-    expect(result.current.visible).toBe(false);
   });
 });

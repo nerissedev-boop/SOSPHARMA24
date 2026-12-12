@@ -381,7 +381,7 @@
     "langueAuto": "Langue du téléphone",
     "langueTexte": "L’application revient à l’accueil dans la langue choisie.",
     "modeNuit": "Mode nuit",
-    "modeNuitAuto": "Auto : de 19 h à 6 h",
+    "modeNuitAuto": "Auto : de 19 h à 6 h, ou si le téléphone est en mode sombre",
     "modes": {
       "auto": "Auto",
       "jour": "Jour",
@@ -415,10 +415,22 @@
     "actualiser": "Actualiser la recherche",
     "proposer": "Une pharmacie manque ? Proposez-la"
   },
+  "annonces": {
+    "gardes_one": "{{count}} pharmacie de garde.",
+    "gardes_other": "{{count}} pharmacies de garde.",
+    "ouvertes_one": "{{count}} pharmacie ouverte.",
+    "ouvertes_other": "{{count}} pharmacies ouvertes.",
+    "pharmacies_one": "{{count}} pharmacie.",
+    "pharmacies_other": "{{count}} pharmacies.",
+    "plusProche": "La plus proche : {{nom}}, {{distance}}.",
+    "plusProcheSansPosition": "La plus proche : {{nom}}, position à confirmer.",
+    "aucune": "Aucune pharmacie pour ce filtre."
+  },
   "horsConnexion": {
     "titre": "Hors connexion",
     "miseAJour": "Hors connexion · mise à jour {{quand}}",
-    "appels": "Les appels passent sans internet."
+    "appels": "Les appels passent sans internet.",
+    "annonce": "Hors connexion. Les appels passent sans internet."
   },
   "notifications": {
     "canal": "Tour de garde"
@@ -723,13 +735,15 @@
     }
   },
   "visite": {
-    "titre": "{{nom}} était-elle ouverte ?",
-    "texte": "Votre réponse aide les autres usagers à ne pas se déplacer pour rien.",
-    "ouverte": "Oui, elle était ouverte",
-    "fermee": "Non, c’était fermé",
-    "pasAllee": "Je n’ai pas pu y aller",
-    "precisions": "Signalé depuis l’app : trouvée fermée après un appel ou un trajet.",
-    "merciTitre": "Merci",
+    "questionAppel": "{{nom}} a répondu ?",
+    "questionTrajet": "{{nom}} était ouverte ?",
+    "oui": "Oui",
+    "non": "Non",
+    "pasEncore": "Pas encore",
+    "ouiAppelA11y": "Oui, la pharmacie a répondu",
+    "nonAppelA11y": "Non, pas de réponse",
+    "ouiTrajetA11y": "Oui, elle était ouverte",
+    "nonTrajetA11y": "Non, elle était fermée",
     "merciTexte": "Votre signalement a été envoyé. Nous vérifions cette pharmacie."
   },
   "temps": {

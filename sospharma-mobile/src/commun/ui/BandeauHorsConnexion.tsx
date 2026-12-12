@@ -21,19 +21,23 @@ type Props = {
 /**
  * Hors connexion, dans le bandeau de l'écran : un repère ocre (une attente) qui donne l'heure de la
  * dernière mise à jour, puis le rappel que l'appel passe sans internet. Rien ne tourne.
+ * Lu à son apparition par TalkBack (région « live ») ; VoiceOver l'entend une seule fois, depuis la
+ * racine (useAnnonceHorsConnexion), et non une fois par onglet monté.
  */
 export function BandeauHorsConnexion({ misAJourLe, fuseau, couleurTexte, visible }: Props) {
   const enLigne = useEnLigne();
   const { couleurs: c } = useTheme();
-  if (!(visible ?? !enLigne)) return null;
+  const affiche = visible ?? !enLigne;
   // dataUpdatedAt vaut 0 tant que rien n'a été chargé.
   const quand = misAJourLe ? momentPasse(new Date(misAJourLe), fuseau) : null;
+  const titre = quand ? t('horsConnexion.miseAJour', { quand }) : t('horsConnexion.titre');
+  if (!affiche) return null;
   return (
     <View testID="bandeau-hors-connexion" accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.bloc}>
       <View style={[styles.repere, { backgroundColor: c.attenteFond }]}>
         <IconeSansReseau size={14} color={c.attenteTexte} />
         <Texte variante="libelleFort" couleur={c.attenteTexte} style={styles.texte}>
-          {quand ? t('horsConnexion.miseAJour', { quand }) : t('horsConnexion.titre')}
+          {titre}
         </Texte>
       </View>
       <Texte variante="petit" couleur={couleurTexte ?? c.texteSecondaire}>

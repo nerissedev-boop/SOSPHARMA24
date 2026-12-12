@@ -124,7 +124,8 @@ export function Bouton({
       ) : (
         <>
           {aDroite ? null : rendIcone}
-          <Texte variante={typo ?? p.typo} couleur={p.texte} numberOfLines={1} style={styles.libelle}>
+          {/* Texte agrandi : le libellé passe sur deux lignes plutôt que d'être coupé. */}
+          <Texte variante={typo ?? p.typo} couleur={p.texte} numberOfLines={2} aligne={variante === 'lien' ? undefined : 'center'} style={styles.libelle}>
             {libelle}
           </Texte>
           {aDroite ? rendIcone : null}

@@ -51,7 +51,7 @@ export function EnTeteReleve({ etape, titre, onRetour, icone = 'retour' }: Props
 
 const styles = StyleSheet.create({
   bloc: { gap: 12 },
-  ligne: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  ligne: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
   retour: { marginLeft: -10 },
   titre: { flex: 1 },
   barre: { flexDirection: 'row', gap: 4 },

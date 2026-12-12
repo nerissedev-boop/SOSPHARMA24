@@ -4,7 +4,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 
 import { estErreurAppel } from '@/commun/api';
 import { alerte, dateCourte, heure, initiales, t, useSessionAgent } from '@/commun/lib';
-import { rayons, useTheme, type Jetons } from '@/commun/theme';
+import { CIBLE_TACTILE, rayons, useTheme, type Jetons } from '@/commun/theme';
 import { avecErrorBoundary, Bouton, Ecran, HiPharmacy, IconeSansReseau, Texte } from '@/commun/ui';
 import { usePaysCourant } from '@/modules/territoire';
 
@@ -218,11 +218,11 @@ const styles = StyleSheet.create({
   flex: { flex: 1, lineHeight: 19 },
   contenu: { paddingBottom: 24 },
   haut: { paddingTop: 16, paddingHorizontal: 20, gap: 14 },
-  agent: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  agent: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   initiales: { fontFamily: 'PlusJakartaSans_800ExtraBold' },
   textes: { flex: 1, gap: 1, minWidth: 0 },
-  quitter: { height: 44, justifyContent: 'center' },
+  quitter: { minHeight: CIBLE_TACTILE, justifyContent: 'center' },
   gras: { fontFamily: 'PlusJakartaSans_700Bold' },
   bandeau: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: rayons.touche },
   compteurs: { flexDirection: 'row', gap: 8 },

@@ -8,7 +8,7 @@ jest.mock('react-native-reanimated', () => {
   const valeur = <T,>(v: T) => v;
   const constructeur = () => {
     const b: Record<string, unknown> = {};
-    for (const m of ['duration', 'delay', 'reduceMotion', 'springify', 'damping', 'easing']) b[m] = () => b;
+    for (const m of ['duration', 'delay', 'reduceMotion', 'springify', 'damping', 'easing', 'withInitialValues']) b[m] = () => b;
     return b;
   };
   return {
@@ -44,6 +44,7 @@ jest.mock('react-native-reanimated', () => {
     ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
     FadeInDown: constructeur(),
     FadeIn: constructeur(),
+    FadeInUp: constructeur(),
     FadeOut: constructeur(),
     LinearTransition: constructeur(),
     // Saute l'entrée des enfants au premier rendu : sous Jest, rien n'est animé de toute façon.

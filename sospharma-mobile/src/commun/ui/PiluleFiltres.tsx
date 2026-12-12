@@ -165,12 +165,12 @@ function Pilule({ libelle, selectionnee, fond, couleurTexte, couleurTexteSelecti
       style={({ pressed }) => [styles.pilule, { backgroundColor: fond, opacity: pressed ? 0.85 : 1 }]}
     >
       <Animated.View style={styleNormal}>
-        <Texte variante="petitFort" couleur={couleurTexte} numberOfLines={1}>
+        <Texte variante="petitFort" couleur={couleurTexte} numberOfLines={1} compact>
           {libelle}
         </Texte>
       </Animated.View>
       <Animated.View style={[styles.libelleSelection, styleSelection]} importantForAccessibility="no-hide-descendants">
-        <Texte variante="petitFort" couleur={couleurTexteSelection} numberOfLines={1} accessible={false}>
+        <Texte variante="petitFort" couleur={couleurTexteSelection} numberOfLines={1} accessible={false} compact>
           {libelle}
         </Texte>
       </Animated.View>
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
   defilement: { flexGrow: 0 },
   contenu: { paddingHorizontal: 16 },
   rangee: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  couche: { position: 'absolute', top: 0, left: 0, height: HAUTEUR, borderRadius: rayons.touche },
-  pilule: { height: HAUTEUR, paddingHorizontal: 16, borderRadius: rayons.touche, alignItems: 'center', justifyContent: 'center' },
+  couche: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: rayons.touche },
+  pilule: { minHeight: HAUTEUR, paddingHorizontal: 16, borderRadius: rayons.touche, alignItems: 'center', justifyContent: 'center' },
   libelleSelection: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
 });

@@ -6,7 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { estErreurAppel } from '@/commun/api';
 import { alerte, t } from '@/commun/lib';
-import { useTheme } from '@/commun/theme';
+import { CIBLE_TACTILE, useTheme } from '@/commun/theme';
 import {
   avecErrorBoundary,
   Bouton,
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   flexTexte: { flex: 1, lineHeight: 18 },
   defilement: { flexGrow: 1 },
   entete: { paddingHorizontal: 20, paddingBottom: 28, overflow: 'hidden' },
-  ligneHaut: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  ligneHaut: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   retour: { marginLeft: -8 },
   intro: { marginTop: 22, flexDirection: 'row', alignItems: 'flex-end', gap: 16 },
   textesIntro: { flex: 1, gap: 8 },
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
   formulaire: { paddingTop: 24, paddingHorizontal: 20, gap: 14 },
   options: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   rester: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  oubli: { height: 44, justifyContent: 'center' },
+  oubli: { minHeight: CIBLE_TACTILE, justifyContent: 'center' },
   pied: { paddingTop: 12, paddingHorizontal: 20, gap: 14 },
   note: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
 });

@@ -15,6 +15,7 @@ let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouteur,
   useLocalSearchParams: () => mockParams,
+  useIsFocused: () => true,
 }));
 
 const ICI = { lat: 5.36, lng: -3.98 };

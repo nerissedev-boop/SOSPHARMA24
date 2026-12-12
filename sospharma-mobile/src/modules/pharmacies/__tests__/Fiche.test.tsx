@@ -1,8 +1,9 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
+import { Share } from 'react-native';
 
 import { appeler, reinitialiserDemoAgent, type Pharmacie } from '@/commun/api';
-import { usePreferences, useSession } from '@/commun/lib';
+import { usePreferences, useSession, useVisite } from '@/commun/lib';
 import { creerClientTest, rendre } from '@/commun/lib/tests/rendu';
 
 import { clesPharmacies } from '../api';
@@ -120,13 +121,20 @@ describe('Fiche pharmacie', () => {
 
   it('mode nuit : la fiche s’affiche ; favori ajouté : vibration de succès', async () => {
     mockParams = { id: 'ph_0142' };
-    // L'ajout est une mutation : sans délai de nettoyage (5 min par défaut), aucune minuterie
-    // ne survit au test et Jest se termine aussitôt.
-    const client = creerClientTest();
-    client.setDefaultOptions({ ...client.getDefaultOptions(), mutations: { retry: false, gcTime: Infinity } });
-    await rendre(<Fiche />, { theme: 'nuit', client });
+    await rendre(<Fiche />, { theme: 'nuit' });
     await fireEvent.press(await screen.findByTestId('bouton-favori'));
     expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
+  });
+
+  it('envoyer l’adresse au chauffeur ne prépare aucune question au retour', async () => {
+    mockParams = { id: 'ph_0142' };
+    useVisite.setState({ enCours: null, aDemander: null, dejaDemandees: {} });
+    const partage = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
+    await rendre(<Fiche />);
+    await fireEvent.press(await screen.findByTestId('bouton-chauffeur'));
+    expect(partage).toHaveBeenCalled();
+    expect(useVisite.getState().enCours).toBeNull();
+    partage.mockRestore();
   });
 });
 

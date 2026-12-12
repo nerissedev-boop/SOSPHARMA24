@@ -22,7 +22,7 @@ type Props = {
   testID?: string;
 };
 
-/** Puce de filtre : 40 dp de haut (48 de zone tactile), rayon de 12, sans bordure. */
+/** Puce de filtre : 40 dp de haut au moins (48 de zone tactile), rayon de 12, sans bordure. */
 export function Filtre({ libelle, selectionne, onPress, ton = 'neutre', point, badge24, icone, paddingHorizontal = 14, testID }: Props) {
   const { couleurs: c } = useTheme();
   const fond = selectionne ? (ton === 'garde' ? c.rougeProfond : c.filtreSelection) : c.filtreFond;
@@ -42,7 +42,7 @@ export function Filtre({ libelle, selectionne, onPress, ton = 'neutre', point, b
     >
       {point ? <View style={[styles.point, { backgroundColor: point === 'vert' ? c.vert : c.rouge }]} /> : null}
       {icone}
-      <Texte variante={selectionne && ton === 'garde' ? 'boutonPetit' : 'petitFort'} couleur={texte} style={styles.texte}>
+      <Texte variante={selectionne && ton === 'garde' ? 'boutonPetit' : 'petitFort'} couleur={texte} style={styles.texte} compact>
         {libelle}
       </Texte>
       {badge24 ? <Badge24 /> : null}
@@ -51,7 +51,7 @@ export function Filtre({ libelle, selectionne, onPress, ton = 'neutre', point, b
 }
 
 const styles = StyleSheet.create({
-  puce: { height: 40, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: rayons.touche },
+  puce: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: rayons.touche },
   texte: { fontSize: 13 },
   point: { width: 10, height: 10, borderRadius: 5 },
 });

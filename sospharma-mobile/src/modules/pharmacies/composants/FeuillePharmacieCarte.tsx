@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BackHandler, PanResponder, StyleSheet, type LayoutChangeEvent } from 'react-native';
+import { BackHandler, PanResponder, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import type { PharmacieResume } from '@/commun/api';
 import type { TonStatut } from '@/commun/regles';
-import { CartePlusProche } from '@/commun/ui';
+import { CartePlusProche, useReserveBas } from '@/commun/ui';
 
 const DUREE_OUVERTURE = 260;
 const DUREE_FERMETURE = 200;
@@ -31,7 +31,8 @@ type Props = {
 /**
  * Aperçu posé sur le plan : la carte « la plus proche » en variante compacte (sans repère), la
  * même que sur l'Accueil. Elle monte du bas (260 ms, sortie cubique) et se ferme en glissant vers
- * le bas, par le bouton retour d'Android ou quand l'écran touche la carte ailleurs (onFermer).
+ * le bas, par le bouton retour d'Android (et le geste retour de TalkBack), par le geste « retour » de
+ * VoiceOver (frotter à deux doigts) ou quand l'écran touche la carte ailleurs (onFermer).
  * « Supprimer les animations » : l'aperçu apparaît et disparaît d'un coup.
  */
 export function FeuillePharmacieCarte({
@@ -55,6 +56,7 @@ export function FeuillePharmacieCarte({
   const decalage = useSharedValue(320);
   const glisse = useSharedValue(0);
   const ouverte = pharmacie !== null;
+  const reserve = useReserveBas();
 
   useEffect(() => {
     glisse.set(0);
@@ -107,26 +109,33 @@ export function FeuillePharmacieCarte({
   };
 
   return (
-    <Animated.View {...glissement.panHandlers} onLayout={surMesure} style={[styles.feuille, style]}>
-      <CartePlusProche
-        id={p.id}
-        testID={testID}
-        compacte
-        surPlan
-        plusProche={plusProche}
-        nom={p.nom}
-        statut={p.statut}
-        ton={tonStatut(p)}
-        libelleStatut={libelleStatut(p)}
-        distanceM={p.distance_m}
-        marcheMin={p.marche_min}
-        photoUrl={p.photo_url}
-        commune={p.commune}
-        positionAConfirmer={p.latitude === null}
-        onPress={() => onOuvrir(p)}
-        onAppeler={p.telephone ? () => onAppeler(p) : undefined}
-        onYAller={() => onYAller(p)}
-      />
+    <Animated.View
+      {...glissement.panHandlers}
+      onLayout={surMesure}
+      onAccessibilityEscape={onFermer}
+      style={[styles.feuille, style]}
+    >
+      <View ref={reserve}>
+        <CartePlusProche
+          id={p.id}
+          testID={testID}
+          compacte
+          surPlan
+          plusProche={plusProche}
+          nom={p.nom}
+          statut={p.statut}
+          ton={tonStatut(p)}
+          libelleStatut={libelleStatut(p)}
+          distanceM={p.distance_m}
+          marcheMin={p.marche_min}
+          photoUrl={p.photo_url}
+          commune={p.commune}
+          positionAConfirmer={p.latitude === null}
+          onPress={() => onOuvrir(p)}
+          onAppeler={p.telephone ? () => onAppeler(p) : undefined}
+          onYAller={() => onYAller(p)}
+        />
+      </View>
     </Animated.View>
   );
 }

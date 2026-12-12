@@ -10,7 +10,7 @@ import {
   type Filtres as TypeFiltres,
   type RayonKm,
 } from '@/commun/lib';
-import { useTheme } from '@/commun/theme';
+import { CIBLE_TACTILE, useTheme } from '@/commun/theme';
 import {
   avecErrorBoundary,
   Bouton,
@@ -194,13 +194,13 @@ function Filtres() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   contenu: { paddingTop: 16, paddingHorizontal: 20, paddingBottom: 24, gap: 18 },
-  reinit: { height: 44, justifyContent: 'center' },
+  reinit: { minHeight: CIBLE_TACTILE, justifyContent: 'center' },
   titre: { marginBottom: 4 },
   groupe: { gap: 10 },
   ligne: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   rond: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   rayons: { flexDirection: 'row', gap: 6 },
-  rayon: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' },
+  rayon: { flex: 1, minHeight: CIBLE_TACTILE, alignItems: 'center', justifyContent: 'center' },
   titreAssurances: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 8 },
   preRempli: { marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

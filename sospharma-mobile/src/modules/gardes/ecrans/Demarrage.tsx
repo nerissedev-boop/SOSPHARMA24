@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { bornesCourtes, t, usePreferences, useSession } from '@/commun/lib';
-import { useTheme } from '@/commun/theme';
+import { jetonsJour } from '@/commun/theme';
 import { avecErrorBoundary, ChargementCroix, Ecran, Logo, Logotype, Texte } from '@/commun/ui';
 import { usePays, usePosition, useZoneCourante } from '@/modules/territoire';
 
@@ -18,12 +18,14 @@ const DELAI_CROIX_MS = 300;
  * 01 Démarrage (refonte v2) : le logo, le nom, ce que fait l'app et la ville, puis l'état réel du
  * tour enregistré. Ni slogan ni fausse barre de progression : l'écran n'attend jamais le réseau,
  * seulement la lecture du cache du téléphone. La mise à jour du tour se fait en arrière-plan.
- * Suit le thème (nuit : fond sombre, rien d'éblouissant).
+ * Même vert profond que l'écran de démarrage natif (app.json), le jour comme la nuit : pas d'aplat
+ * blanc à l'ouverture, et aucun saut de couleur entre le natif et cet écran, qui ne suit pas le thème.
  */
+const c = jetonsJour;
+
 function Demarrage() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { couleurs: c } = useTheme();
   const restauration = useIsRestoring();
   const terminer = useSession((e) => e.terminerDemarrage);
   const localisationDemandee = usePreferences((e) => e.localisationDemandee);
@@ -55,18 +57,18 @@ function Demarrage() {
   const bornes = tour ? bornesCourtes(tour.debut, tour.fin, fuseau) : null;
 
   return (
-    <Ecran fond={c.fond} testID="ecran-demarrage">
+    <Ecran fond={c.vertProfond} barreClaire testID="ecran-demarrage">
       <View style={styles.centre}>
-        <Logo largeur={92} variante="degrade" decoratif />
-        <Logotype />
-        <Texte variante="corps" couleur={c.texteSecondaire} aligne="center">
+        <Logo largeur={92} variante="inverse" decoratif />
+        <Logotype surFonce />
+        <Texte variante="corps" couleur={c.vertTendre} aligne="center">
           {t('demarrage.role')}
           {zone?.villeNom ? `\n${zone.villeNom}` : null}
         </Texte>
       </View>
       <View style={[styles.pied, { bottom: 56 + insets.bottom }]} accessibilityLiveRegion="polite">
-        {lent && restauration ? <ChargementCroix taille={18} halo={false} testID="demarrage-croix" /> : null}
-        <Texte variante="petit" couleur={c.texteSecondaire} aligne="center" style={styles.message}>
+        {lent && restauration ? <ChargementCroix taille={18} halo={false} couleur={c.vertTendre} testID="demarrage-croix" /> : null}
+        <Texte variante="petit" couleur={c.vertTendre} aligne="center" style={styles.message}>
           {bornes ? `${t('demarrage.tourEnregistre', bornes)}\n${t('demarrage.arrierePlan')}` : t('demarrage.miseAJour')}
         </Texte>
       </View>

@@ -15,6 +15,7 @@ import {
   HiUiUserProfileOutline,
 } from './icones/healthicons';
 import { IconeLune, IconeReleves } from './icones/trait';
+import { useReserveBas } from './reserveBas';
 import { Texte } from './Texte';
 
 export type CleOnglet = 'accueil' | 'carte' | 'urgence' | 'garde' | 'profil' | 'releves';
@@ -36,6 +37,7 @@ export function BarreOnglets({ actif, onSelection }: Props) {
   const { couleurs: c } = useTheme();
   const insets = useSafeAreaInsets();
   const agentConnecte = useSessionAgent((e) => e.agent !== null);
+  const reserve = useReserveBas();
 
   const rendu = (cle: CleOnglet) => {
     const estActif = actif === cle;
@@ -79,7 +81,7 @@ export function BarreOnglets({ actif, onSelection }: Props) {
         style={[styles.onglet, { paddingTop: cle === 'urgence' ? 0 : cle === 'garde' || cle === 'releves' ? 6 : 4, gap: cle === 'urgence' ? 3 : 4 }]}
       >
         {icone}
-        <Texte variante={estActif ? 'miniFort' : 'mini'} couleur={teinte} style={estActif ? styles.libelleActif : undefined}>
+        <Texte variante={estActif ? 'miniFort' : 'mini'} couleur={teinte} style={estActif ? styles.libelleActif : undefined} compact>
           {t(`onglets.${cle}`)}
         </Texte>
       </Pressable>
@@ -88,6 +90,7 @@ export function BarreOnglets({ actif, onSelection }: Props) {
 
   return (
     <View
+      ref={reserve}
       accessibilityRole="tablist"
       accessibilityLabel={t('onglets.navigation')}
       style={[

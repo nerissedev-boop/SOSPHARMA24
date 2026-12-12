@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { de, t, usePreferences } from '@/commun/lib';
-import { rayons, useTheme } from '@/commun/theme';
+import { CIBLE_TACTILE, rayons, useTheme } from '@/commun/theme';
 import {
   avecErrorBoundary,
   ChampRecherche,
@@ -209,10 +209,10 @@ const styles = StyleSheet.create({
   rondBlanc: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   flexTexte: { flex: 1, gap: 2 },
   titreSection: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 6 },
-  toutes: { height: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  toutes: { minHeight: CIBLE_TACTILE, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   aucune: { paddingVertical: 12 },
   titreAutres: { marginBottom: 6 },
-  ville: { height: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  ville: { minHeight: CIBLE_TACTILE, flexDirection: 'row', alignItems: 'center', gap: 12 },
   bientot: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: rayons.repere },
 });
 

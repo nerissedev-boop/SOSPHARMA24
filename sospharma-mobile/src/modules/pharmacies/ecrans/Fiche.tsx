@@ -19,7 +19,6 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { reactionPour } from '@/commun/api';
 import {
-  commencerVisite,
   dateCourte,
   distanceKm,
   heureLocale,
@@ -191,7 +190,7 @@ function Fiche() {
   const router = useRouter();
   const retour = useRetour();
   const insets = useSafeAreaInsets();
-  const { couleurs: c, estNuit } = useTheme();
+  const { couleurs: c, estNuit, nuitHoraire } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { fiche, error, isPending } = usePharmacie(id ?? '');
   const { pays, fuseau } = usePaysCourant();
@@ -292,8 +291,8 @@ function Fiche() {
   const facade = <FacadeIllustree taille="grande" largeur={104} style={[StyleSheet.absoluteFill, styles.facade]} testID="fiche-facade" />;
   // Taxi ou proche qui conduit : l'adresse, la commune et le lien de position, par WhatsApp ou SMS (l'habitude Yango).
   const envoyerAuChauffeur = async () => {
+    // Pas de question au retour : envoyer l'adresse ne dit pas que l'usager s'est déplacé.
     try {
-      commencerVisite({ id: fiche.id, nom: fiche.nom });
       marquerSortieVersAutreApp();
       await Share.share({ message: messageChauffeur(fiche, pays?.indicatif) });
     } catch (e) {
@@ -377,7 +376,7 @@ function Fiche() {
             <ActionsPharmacie
               nom={fiche.nom}
               // La garde, ou la nuit : on appelle avant de se déplacer.
-              conseil={fiche.statut === 'garde' || estNuit}
+              conseil={fiche.statut === 'garde' || nuitHoraire}
               onAppeler={() => actions.appeler(fiche)}
               onYAller={sansPosition ? undefined : () => actions.itineraire(fiche)}
               testID="bouton"

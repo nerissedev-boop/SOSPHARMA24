@@ -1,10 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { BackHandler, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, Pressable, RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import type { PharmacieResume } from '@/commun/api';
 import {
+  annoncer,
   bornesCourtes,
   comparerDistance,
   heure,
@@ -12,6 +14,7 @@ import {
   repereEtCommune,
   t,
   telephoneAffiche,
+  texteResultatFiltre,
   useEnLigne,
   usePreferences,
 } from '@/commun/lib';
@@ -23,7 +26,6 @@ import {
   BarreZone,
   CartePlusProche,
   ChampRecherche,
-  ChargementCroix,
   Ecran,
   EtatVide,
   Filtre,
@@ -34,7 +36,7 @@ import {
   SqueletteBlocProche,
   SqueletteListe,
   Texte,
-  useChargementVisible,
+  useEstompage,
   ZoneSquelette,
 } from '@/commun/ui';
 import { detailGarde, useTourEnCours } from '@/modules/gardes';
@@ -68,7 +70,7 @@ function Accueil() {
     }, []),
   );
   const router = useRouter();
-  const { couleurs: c, estNuit } = useTheme();
+  const { couleurs: c, nuitHoraire } = useTheme();
   const maintenant = useMaintenant();
   const { libelle } = useZoneCourante();
   const { pays, fuseau } = usePaysCourant();
@@ -101,8 +103,29 @@ function Accueil() {
   const libelleStatut = useLibelleStatut();
   const tonStatut = useTonStatut();
   const actions = useActionsPharmacie();
-  // Filtre changé : la liste précédente reste en cache le temps de la requête, la croix bat à sa place.
-  const filtreEnCours = useChargementVisible(proches.isPlaceholderData && proches.isFetching);
+  // Filtre changé : la liste précédente reste affichée, un peu pâle, le temps de la requête. La plus
+  // proche et « Appeler » restent à leur place (le bandeau ne raccourcit pas), rien ne clignote.
+  const filtreEnCours = proches.isPlaceholderData && proches.isFetching;
+  const styleAttente = useEstompage(filtreEnCours);
+  // Résultat du filtre lu au lecteur d'écran, une fois la nouvelle liste arrivée.
+  const resultatAAnnoncer = useRef(false);
+  const choisirFiltre = (filtre: typeof filtreRapide) => {
+    if (filtre === filtreRapide) return;
+    resultatAAnnoncer.current = true;
+    definirFiltreRapide(filtre);
+  };
+  useEffect(() => {
+    if (!resultatAAnnoncer.current) return;
+    // Échec : l'ancienne liste n'est pas le résultat du filtre, rien à annoncer ; l'état d'erreur parle.
+    if (proches.isError) {
+      resultatAAnnoncer.current = false;
+      return;
+    }
+    if (proches.isPlaceholderData || !proches.liste) return;
+    resultatAAnnoncer.current = false;
+    const plusProche = proches.liste.find((p) => !estInactive(p.statut));
+    annoncer(texteResultatFiltre(filtreRapide, proches.nombre, plusProche), { horsEcran: true });
+  }, [proches.isError, proches.isPlaceholderData, proches.liste, proches.nombre, filtreRapide]);
 
   const gardes = useMemo(
     () => [...(tour?.pharmacies ?? [])].filter((p) => p.statut === 'garde').sort(comparerDistance),
@@ -110,7 +133,7 @@ function Accueil() {
   );
   const [saisie, setSaisie] = useState('');
 
-  const carte = (p: PharmacieResume, libelleEtat: string) => (
+  const carte = (p: PharmacieResume, libelleEtat: string, style?: StyleProp<ViewStyle>) => (
     <CartePlusProche
       id={p.id}
       testID="bloc-plus-proche"
@@ -124,11 +147,11 @@ function Accueil() {
       photoUrl={p.photo_url}
       assurance={p.accepte_mes_assurances === true}
       positionAConfirmer={p.latitude === null}
-      conseil={estNuit}
+      conseil={nuitHoraire}
       onPress={() => actions.ouvrir(p)}
       onAppeler={p.telephone ? () => actions.appeler(p) : undefined}
       onYAller={() => actions.itineraire(p)}
-      style={styles.chevauchement}
+      style={style}
     />
   );
 
@@ -177,7 +200,7 @@ function Accueil() {
   );
 
   // ----------------------------- Nuit -----------------------------
-  if (estNuit) {
+  if (nuitHoraire) {
     const [premiere, ...autres] = gardes;
     const fermees = (toutes.liste ?? []).filter((p) => p.statut === 'fermee').length;
     const bornes = tour ? bornesCourtes(tour.debut, tour.fin, fuseau) : null;
@@ -197,7 +220,7 @@ function Accueil() {
             premiere !== undefined || !tour,
           )}
           {premiere ? (
-            carte(premiere, libelleStatut(premiere, 'carte'))
+            carte(premiere, libelleStatut(premiere, 'carte'), styles.chevauchement)
           ) : tour ? (
             // Tour chargé mais aucune garde : dessin plutôt qu'un squelette qui attendrait sans fin.
             <EtatVide titre={t('garde.aucuneTitre')} dessin="gardeVide" testID="accueil-aucune-garde" />
@@ -243,7 +266,7 @@ function Accueil() {
   }
 
   // ----------------------------- Jour -----------------------------
-  const liste = filtreEnCours ? [] : (proches.liste ?? []);
+  const liste = proches.liste ?? [];
   // La plus proche ouverte ou de garde : ni fermée, ni « horaires à confirmer ».
   const premiere = liste.find((p) => !estInactive(p.statut));
   const reste = liste.filter((p) => p.id !== premiere?.id).slice(0, LIGNES_ACCUEIL);
@@ -262,7 +285,11 @@ function Accueil() {
         {bandeau(toutes.liste ? t('accueil.titreJour', { count: ouvertes }) : null, null, proches.dataUpdatedAt, premiere !== undefined || premierChargement)}
 
         {/* La plus proche chevauche le bandeau : visible et joignable sans faire défiler. */}
-        {premiere ? carte(premiere, libelleStatut(premiere)) : premierChargement ? <SqueletteBlocProche style={styles.chevauchement} /> : null}
+        {premiere ? (
+          <Animated.View style={[styles.chevauchement, styleAttente]}>{carte(premiere, libelleStatut(premiere))}</Animated.View>
+        ) : premierChargement ? (
+          <SqueletteBlocProche style={styles.chevauchement} />
+        ) : null}
 
         {/* Recherche par nom, juste sous la grande carte : les résultats s'ouvrent sur la carte. */}
         <View style={styles.recherche}>
@@ -286,24 +313,21 @@ function Accueil() {
         {titreSection(t('accueil.autour'), t('accueil.voirCarte'), () => router.navigate('/carte'))}
 
         <View style={styles.filtres}>
-          <Filtre libelle={t('accueil.toutes')} selectionne={filtreRapide === 'toutes'} onPress={() => definirFiltreRapide('toutes')} />
-          <Filtre libelle={t('accueil.ouvertes')} selectionne={filtreRapide === 'ouvertes'} onPress={() => definirFiltreRapide('ouvertes')} />
+          <Filtre libelle={t('accueil.toutes')} selectionne={filtreRapide === 'toutes'} onPress={() => choisirFiltre('toutes')} />
+          <Filtre libelle={t('accueil.ouvertes')} selectionne={filtreRapide === 'ouvertes'} onPress={() => choisirFiltre('ouvertes')} />
           <Filtre
             libelle={t('accueil.deGarde')}
             ton="garde"
             badge24={filtreRapide !== 'garde'}
             paddingHorizontal={12}
             selectionne={filtreRapide === 'garde'}
-            onPress={() => definirFiltreRapide('garde')}
+            onPress={() => choisirFiltre('garde')}
             testID="filtre-de-garde"
           />
         </View>
 
-        <View style={styles.liste}>
-          {filtreEnCours ? (
-            // Après un appui sur un filtre : la croix de la marque bat le temps que la liste arrive.
-            <ChargementCroix style={styles.chargementFiltre} testID="chargement-filtre" />
-          ) : premierChargement ? (
+        <Animated.View style={[styles.liste, styleAttente]} testID="liste-accueil">
+          {premierChargement ? (
             // Lignes grises qui respirent pendant le premier chargement (la grande carte a la sienne en haut).
             <View testID="chargement-proches">
               <SqueletteListe nombre={4} />
@@ -330,7 +354,7 @@ function Accueil() {
             />
           ))}
           {proches.isSuccess && !filtreEnCours && liste.length === 0 ? <AucunResultat onActualiser={() => void proches.refetch()} /> : null}
-        </View>
+        </Animated.View>
         {liste.length > reste.length + (premiere ? 1 : 0) ? (
           <Pressable
             onPress={() => router.push('/pharmacies')}
@@ -371,7 +395,6 @@ const styles = StyleSheet.create({
   lien: { minHeight: CIBLE_TACTILE, justifyContent: 'center' },
   filtres: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   liste: { marginTop: 12 },
-  chargementFiltre: { height: 220 },
   voirToutes: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 2, minHeight: CIBLE_TACTILE, marginTop: 4, paddingHorizontal: 4 },
   fermees: { marginTop: 12, paddingHorizontal: 4 },
 });

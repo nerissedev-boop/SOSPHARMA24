@@ -4,6 +4,7 @@ import { ombres } from '../theme/ombres';
 import { useTheme } from '../theme/Theme';
 import { IconeChevronDroite } from './icones/trait';
 import { useBarreBas } from './margeBas';
+import { useReserveBas } from './reserveBas';
 import { Texte } from './Texte';
 
 /** Pied d'écran fixe avec ombre douce vers le haut (Filtres, Signaler, Contact). */
@@ -11,8 +12,10 @@ export function PiedFixe({ children, style }: { children: ReactNode; style?: Sty
   const { couleurs: c, estNuit } = useTheme();
   // Marge propre de 16 au-dessus de la barre de navigation (28 sans barre).
   const barre = useBarreBas();
+  const reserve = useReserveBas();
   return (
     <View
+      ref={reserve}
       style={[
         styles.pied,
         { backgroundColor: c.fond, paddingBottom: barre > 0 ? barre + 16 : 28 },

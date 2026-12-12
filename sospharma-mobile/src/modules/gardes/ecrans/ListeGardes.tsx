@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FlatList, Pressable, RefreshControl, Share, StyleSheet, View, type ListRenderItem } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { estErreurAppel, type PharmacieResume } from '@/commun/api';
 import {
+  annoncer,
   appeler,
   bornesLongues,
   commencerVisite,
@@ -16,6 +17,7 @@ import {
   signalerErreur,
   t,
   telephoneAffiche,
+  texteResultatFiltre,
   useEnLigne,
   usePreferences,
   vibrationAction,
@@ -25,7 +27,6 @@ import { CIBLE_TACTILE, espacements, rayons, useTheme } from '@/commun/theme';
 import {
   avecErrorBoundary,
   CartePlusProche,
-  ChargementCroix,
   Ecran,
   EtatVide,
   HiPharmacy,
@@ -36,7 +37,6 @@ import {
   SqueletteBlocProche,
   SqueletteListe,
   Texte,
-  useChargementBref,
 } from '@/commun/ui';
 import { NumerosUrgence, usePaysCourant, useZoneCourante } from '@/modules/territoire';
 
@@ -92,8 +92,10 @@ function ListeGardes() {
   const reduit = useReducedMotion();
   const refListe = useRef<FlatList<Element>>(null);
   const [choix, setChoix] = useState<Choix>('proches');
-  // Le tri se fait sur le téléphone (instantané) : la croix bat un court instant pour montrer que la liste change.
-  const tri = useChargementBref();
+  // Le tri se fait sur le téléphone : la nouvelle liste s'affiche tout de suite, les lignes glissent
+  // à leur place (transitionListe) et la plus proche change en fondu. Aucune attente avant « Appeler ».
+  // Le lecteur d'écran, lui, entend le résultat (rien ne le lui dit à l'écran).
+  const resultatAAnnoncer = useRef(false);
   // Au-delà des 10 premières : un bouton, puis les autres par commune.
   const [toutAfficher, setToutAfficher] = useState(false);
   // Communes dépliées ou repliées à la main : la commune de l'usager est ouverte d'office.
@@ -101,7 +103,7 @@ function ListeGardes() {
   const changerChoix = (cle: Choix) => {
     setChoix(cle);
     setToutAfficher(false);
-    tri.declencher();
+    resultatAAnnoncer.current = true;
     // Filtres collés en haut : on remonte là où s'affiche la plus proche du nouveau choix.
     refListe.current?.scrollToOffset({ offset: 0, animated: !reduit });
   };
@@ -148,6 +150,12 @@ function ListeGardes() {
           : toutes;
     return filtrees.sort(comparerDistance);
   }, [tour, choix, zone]);
+
+  useEffect(() => {
+    if (!resultatAAnnoncer.current) return;
+    resultatAAnnoncer.current = false;
+    annoncer(texteResultatFiltre('garde', liste.length, liste[0]), { horsEcran: true });
+  }, [liste]);
 
   const ouvrir = (p: PharmacieResume) => router.push({ pathname: '/pharmacie/[id]', params: { id: p.id } });
   const tel = (p: PharmacieResume) => {
@@ -273,14 +281,13 @@ function ListeGardes() {
   );
 
   // Les 10 premières d'office (la plus proche comprise, dans la carte), puis un bouton pour les autres.
-  const visibles = tri.visible ? [] : autres;
-  const enTete = visibles.slice(0, LIMITE_PREMIERES - 1);
-  const reste = visibles.slice(enTete.length);
+  const enTete = autres.slice(0, LIMITE_PREMIERES - 1);
+  const reste = autres.slice(enTete.length);
   // Sans liste à filtrer (hors connexion, erreur), les filtres n'ont rien à faire.
   const avecFiltres = !horsLigneSansListe && !enErreur;
   const elements: Element[] = [];
   if (avecFiltres) elements.push({ type: 'filtres' });
-  if (chargement || horsLigneSansListe || enErreur || (tour !== undefined && (tri.visible || liste.length === 0))) elements.push({ type: 'etat' });
+  if (chargement || horsLigneSansListe || enErreur || (tour !== undefined && liste.length === 0)) elements.push({ type: 'etat' });
   if ((horsLigneSansListe || enErreur) && pays && pays.urgences.length > 0) elements.push({ type: 'secours' });
   elements.push(...lignes(enTete, false));
   if (reste.length > 0 && !toutAfficher) elements.push({ type: 'plus', nombre: reste.length });
@@ -306,7 +313,7 @@ function ListeGardes() {
     testID: 'garde-reessayer',
   };
 
-  // Premier chargement, croix du tri, liste vide, hors connexion sans liste, erreur.
+  // Premier chargement, liste vide, hors connexion sans liste, erreur.
   const etat = (): ReactNode => {
     if (chargement) {
       // Lignes grises qui respirent à la place de la liste (la carte du haut a son propre squelette).
@@ -338,7 +345,6 @@ function ListeGardes() {
     if (enErreur) {
       return <EtatVide titre={t('garde.erreurTitre')} texte={t('garde.erreurTexte')} dessin="gardeVide" suggestions={[reessayer]} testID="garde-erreur" />;
     }
-    if (tri.visible) return <ChargementCroix style={styles.chargementFiltre} testID="chargement-filtre" />;
     return <EtatVide titre={t('garde.aucuneTitre')} texte={t('garde.aucune')} dessin="gardeVide" testID="garde-aucune" />;
   };
 
@@ -348,8 +354,8 @@ function ListeGardes() {
         // Fond plein d'un bord à l'autre : la liste passe dessous quand les filtres restent collés en haut.
         return <View style={[styles.filtres, { backgroundColor: c.fond }]}>{filtres}</View>;
       case 'etat':
-        // Les dessins (vide, erreur) respirent davantage que les squelettes et la croix.
-        return <View style={[styles.gouttiere, styles.etat, !(chargement || tri.visible) && styles.etatDessin]}>{etat()}</View>;
+        // Les dessins (vide, erreur) respirent davantage que les squelettes.
+        return <View style={[styles.gouttiere, styles.etat, !chargement && styles.etatDessin]}>{etat()}</View>;
       case 'secours':
         return pays ? (
           <View style={styles.gouttiere} testID="garde-secours">
@@ -424,7 +430,6 @@ const styles = StyleSheet.create({
   etat: { marginTop: 8 },
   etatDessin: { paddingVertical: 16 },
   etiquette: { marginTop: 8, marginBottom: 10, paddingHorizontal: 4 },
-  chargementFiltre: { height: 220 },
   celluleGroupe: { marginTop: 6 },
   plus: {
     marginTop: 12,
