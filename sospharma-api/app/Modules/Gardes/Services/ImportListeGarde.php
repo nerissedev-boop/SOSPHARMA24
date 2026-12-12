@@ -6,15 +6,11 @@ namespace App\Modules\Gardes\Services;
 
 use App\Commun\Erreurs\DonneesInvalides;
 use App\Commun\Securite\CompteAvecRole;
-use App\Modules\Gardes\Enums\StatutTour;
-use App\Modules\Gardes\Models\Garde;
-use App\Modules\Gardes\Models\TourGarde;
 use App\Modules\Pharmacies\Enums\OrigineTelephone;
 use App\Modules\Pharmacies\Models\Pharmacie;
 use App\Modules\Pharmacies\Services\ImportPharmaciesOsm;
 use App\Modules\Pharmacies\Services\TelephonesPharmacie;
 use App\Modules\Territoire\Models\Ville;
-use App\Modules\Territoire\Services\ConfigurationPays;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -38,15 +34,12 @@ final class ImportListeGarde
 
     public const ACTIONS = [self::RATTACHER, self::CREER, self::IGNORER];
 
-    /** Relève comme le tour de démonstration : du samedi 08:00 au samedi suivant 08:00, heure locale. */
-    public const HEURE_RELEVE = 8;
-
     /** @var array<int, string> ville → indicatif du pays */
     private array $indicatifs = [];
 
     public function __construct(
         private readonly RapprochementListeGarde $rapprochement,
-        private readonly ConfigurationPays $configuration,
+        private readonly BrouillonListeGarde $brouillons,
         private readonly TelephonesPharmacie $telephones,
     ) {}
 
@@ -54,7 +47,7 @@ final class ImportListeGarde
      * @param  array<int, array{action: string, pharmacie?: string|null}>  $decisions  par rang dans la liste (0, 1…) ; sans décision : action proposée
      * @return array{
      *     premier_jour: string|null, dernier_jour: string|null,
-     *     tours: list<array{ville: string, tour: string|null, etat: string, gardes: int}>,
+     *     tours: list<array{ville: string, tour: string|null, etat: string, gardes: int, debut: string, fin: string}>,
      *     fiches_creees: int, telephones_completes: int, adresses_completees: int,
      *     ignorees: list<array{rang: int, nom: string, raison: string}>
      * }
@@ -102,7 +95,7 @@ final class ImportListeGarde
                 return;
             }
             foreach ($parVille as $villeId => $pharmacies) {
-                $bilan['tours'][] = $this->tour($villeId, array_keys($pharmacies), $premierJour, $dernierJour, $auteur);
+                $bilan['tours'][] = $this->brouillons->remplir($villeId, array_keys($pharmacies), $premierJour, $dernierJour, $auteur);
             }
         };
 
@@ -169,6 +162,7 @@ final class ImportListeGarde
             'ville_id' => $resultat->villeId,
             'zone_id' => $resultat->zoneId,
             'nom' => self::nomFiche($entree->nom),
+            'pharmacien' => self::pharmacien($entree->pharmacien),
             'adresse' => $entree->repere !== null ? Str::limit($entree->repere, 255, '') : ImportPharmaciesOsm::ADRESSE_INCONNUE,
             // Position à confirmer : la liste n'en donne pas ; un relevé terrain la complétera.
             'latitude' => null,
@@ -183,13 +177,17 @@ final class ImportListeGarde
 
     /**
      * Les numéros de la liste s'ajoutent à ceux de la fiche, sans en retirer ni changer le principal ;
-     * l'adresse n'est complétée que si elle manque.
+     * l'adresse et le pharmacien ne sont complétés que s'ils manquent.
      */
     private function completer(Pharmacie $pharmacie, EntreeListeGarde $entree, array &$bilan): void
     {
         $bilan['telephones_completes'] += count($this->telephones->ajouter($pharmacie, $this->numeros($pharmacie->ville_id, $entree), OrigineTelephone::ListeGarde));
 
         $vides = [];
+        $pharmacien = self::pharmacien($entree->pharmacien);
+        if (in_array($pharmacie->pharmacien, [null, ''], true) && $pharmacien !== null) {
+            $vides['pharmacien'] = $pharmacien;
+        }
         if ($pharmacie->adresse === ImportPharmaciesOsm::ADRESSE_INCONNUE && $entree->repere !== null) {
             $vides['adresse'] = Str::limit($entree->repere, 255, '');
             $bilan['adresses_completees']++;
@@ -199,39 +197,13 @@ final class ImportListeGarde
         }
     }
 
-    /**
-     * @param  list<int>  $pharmacies
-     * @return array{ville: string, tour: string|null, etat: string, gardes: int}
-     */
-    private function tour(int $villeId, array $pharmacies, CarbonImmutable $premierJour, CarbonImmutable $dernierJour, ?CompteAvecRole $auteur): array
+    /** « M. KOFFI ALAIN » tel que lu dans la liste ; null si le nom manque (« MME - »). */
+    public static function pharmacien(?string $lu): ?string
     {
-        $fuseau = $this->configuration->fuseauDeVille($villeId);
-        $debut = CarbonImmutable::create($premierJour->year, $premierJour->month, $premierJour->day, self::HEURE_RELEVE, 0, 0, $fuseau)->utc();
-        $fin = CarbonImmutable::create($dernierJour->year, $dernierJour->month, $dernierJour->day, self::HEURE_RELEVE, 0, 0, $fuseau)->addDay()->utc();
-        $ville = (string) Ville::query()->whereKey($villeId)->value('nom');
+        $lu = trim((string) preg_replace('/\s+/u', ' ', (string) $lu), " \t-/.,");
+        $sansTitre = preg_replace('/^(MME|MLLE|MR|M|DR)\b[\s.,]*/iu', '', $lu) ?? '';
 
-        $tour = TourGarde::query()->where('ville_id', $villeId)->where('actif', true)->where('debut', $debut)->where('fin', $fin)->first();
-        if ($tour !== null && ! $tour->estBrouillon()) {
-            return ['ville' => $ville, 'tour' => $tour->id_public, 'etat' => 'deja_publie', 'gardes' => 0];
-        }
-
-        $etat = $tour !== null ? 'remplace' : 'cree';
-        if ($tour !== null) {
-            $tour->gardes()->delete();
-        } else {
-            $tour = TourGarde::query()->create([
-                'ville_id' => $villeId,
-                'debut' => $debut,
-                'fin' => $fin,
-                'statut' => StatutTour::Brouillon,
-                'saisi_par' => $auteur?->idInterne(),
-            ]);
-        }
-        foreach ($pharmacies as $pharmacieId) {
-            Garde::query()->create(['tour_garde_id' => $tour->id, 'pharmacie_id' => $pharmacieId, 'debut' => $debut, 'fin' => $fin]);
-        }
-
-        return ['ville' => $ville, 'tour' => $tour->id_public, 'etat' => $etat, 'gardes' => count($pharmacies)];
+        return preg_match('/\p{L}{2,}/u', $sansTitre) === 1 ? Str::limit($lu, 120, '') : null;
     }
 
     /** « DE L'INDENIE » → « Pharmacie de l'Indenie » ; « ST PIERRE NIMBO » → « Pharmacie St Pierre Nimbo ». */

@@ -24,12 +24,14 @@ use Illuminate\Support\Facades\Storage;
  * @property int $ville_id
  * @property int|null $zone_id
  * @property string $nom
+ * @property string|null $pharmacien
  * @property string $adresse
  * @property string|null $quartier
  * @property string|null $telephone numéro principal, recopié de telephones_pharmacie (écrire par TelephonesPharmacie)
  * @property string|null $whatsapp premier numéro WhatsApp, recopié de telephones_pharmacie
  * @property string|null $latitude null : position à confirmer (pharmacie de garde absente d'OpenStreetMap)
  * @property string|null $longitude
+ * @property Carbon|null $position_confirmee_le position mesurée sur place ; null : approximative (OSM, import, saisie)
  * @property bool $h24
  * @property list<string>|null $services
  * @property string|null $photo_facade
@@ -51,8 +53,8 @@ class Pharmacie extends Model
     protected $table = 'pharmacies';
 
     protected $fillable = [
-        'id_public', 'osm_id', 'ville_id', 'zone_id', 'nom', 'adresse', 'quartier', 'telephone', 'whatsapp',
-        'latitude', 'longitude', 'h24', 'services', 'photo_facade', 'verifiee_le', 'actif',
+        'id_public', 'osm_id', 'ville_id', 'zone_id', 'nom', 'pharmacien', 'adresse', 'quartier', 'telephone', 'whatsapp',
+        'latitude', 'longitude', 'position_confirmee_le', 'h24', 'services', 'photo_facade', 'verifiee_le', 'actif',
     ];
 
     protected function casts(): array
@@ -60,11 +62,23 @@ class Pharmacie extends Model
         return [
             'latitude' => 'decimal:6',
             'longitude' => 'decimal:6',
+            'position_confirmee_le' => 'datetime',
             'h24' => 'boolean',
             'services' => 'array',
             'verifiee_le' => 'datetime',
             'actif' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Des coordonnées qui changent sans confirmation explicite (import OSM ou CSV, saisie sans la case)
+        // ne sont plus celles mesurées sur place : la distance redevient approximative.
+        static::saving(function (Pharmacie $pharmacie): void {
+            if ($pharmacie->isDirty(['latitude', 'longitude']) && ! $pharmacie->isDirty('position_confirmee_le')) {
+                $pharmacie->position_confirmee_le = null;
+            }
+        });
     }
 
     /** @return BelongsTo<Ville, $this> */
@@ -143,6 +157,12 @@ class Pharmacie extends Model
     public function aUnePosition(): bool
     {
         return $this->latitude !== null && $this->longitude !== null;
+    }
+
+    /** Position mesurée sur place : l'app affiche « 1,2 km » et non « ≈ 1,2 km ». */
+    public function positionConfirmee(): bool
+    {
+        return $this->aUnePosition() && $this->position_confirmee_le !== null;
     }
 
     public function lat(): ?float

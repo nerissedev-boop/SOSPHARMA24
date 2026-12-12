@@ -37,6 +37,7 @@ final class FichePharmacie
         public readonly ?string $photoFacadeUrl,
         public readonly ?CarbonImmutable $verifieeLe,
         public readonly bool $actif,
+        public readonly ?CarbonImmutable $positionConfirmeeLe = null,
     ) {}
 
     /**

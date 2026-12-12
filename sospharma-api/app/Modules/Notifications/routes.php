@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Notifications\Http\Controllers\AdminNotificationController;
+use App\Modules\Notifications\Http\Controllers\AdminStatistiqueController;
 use App\Modules\Notifications\Http\Controllers\AppareilController;
 use Illuminate\Support\Facades\Route;
 
@@ -20,3 +21,6 @@ Route::prefix('admin/notifications')->middleware(['auth:sanctum', 'role:admin,ed
     Route::get('envois', [AdminNotificationController::class, 'envois']);
     Route::post('test', [AdminNotificationController::class, 'test'])->middleware('role:admin');
 });
+
+Route::get('admin/statistiques/utilisateurs', [AdminStatistiqueController::class, 'utilisateurs'])
+    ->middleware(['auth:sanctum', 'role:admin']);

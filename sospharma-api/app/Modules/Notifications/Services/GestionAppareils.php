@@ -13,6 +13,8 @@ use Illuminate\Support\Str;
 /** Enregistrement des appareils (sans compte) et préférences liées. */
 final class GestionAppareils
 {
+    public function __construct(private readonly ActiviteAppareils $activite) {}
+
     /**
      * Enregistre (ou réenregistre) un appareil et lui remet un nouveau jeton, montré une seule fois.
      *
@@ -28,12 +30,13 @@ final class GestionAppareils
             'jeton_expo' => $donnees['jeton_expo'] ?? $appareil->jeton_expo,
             'plateforme' => $donnees['plateforme'] ?? $appareil->plateforme,
             'actif' => true,
-            'derniere_activite_le' => now(),
         ]);
         if (! $appareil->exists && ! array_key_exists('notification_garde', $donnees)) {
             $appareil->notification_garde = true;
         }
         $appareil->save();
+        // Le jour de l'installation compte comme un jour d'utilisation.
+        $this->activite->noter($appareil);
 
         return ['appareil' => $appareil->load(['ville', 'zone']), 'jeton' => $jeton];
     }

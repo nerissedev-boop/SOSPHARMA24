@@ -1,0 +1,281 @@
+import { registerLocaleData } from '@angular/common';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import localeFr from '@angular/common/locales/fr';
+import { LOCALE_ID, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { environment } from '../../../environments/environment';
+import { TerritoireService } from '../../noyau/territoire.service';
+import { BilanListeGardeTableur, LigneImportPharmacie } from '../../noyau/types';
+import { ImportListeTableur, semaineDeGarde } from './import-liste-tableur';
+
+registerLocaleData(localeFr);
+
+const url = `${environment.apiUrl}/admin/listes-garde/import`;
+
+function ligne(
+  numero: number,
+  action: LigneImportPharmacie['action'],
+  nom: string,
+): LigneImportPharmacie {
+  return {
+    ligne: numero,
+    nom,
+    action,
+    pharmacie: action === 'creer' || action === 'ambigue' ? null : { id: `ph_${numero}`, nom },
+    methode: action === 'creer' ? null : 'telephone',
+    changements: [],
+    messages:
+      action === 'ambigue' ? ['2 fiches portent ce nom : ph_a, ph_b. Ajoutez la colonne id.'] : [],
+    valeurs: {
+      adresse: null,
+      quartier: null,
+      commune: 'Cocody',
+      telephone: null,
+      telephones: [],
+      whatsapp: null,
+      position: null,
+      h24: null,
+      services: [],
+      assurances: [],
+    },
+  };
+}
+
+function bilan(autres: Partial<BilanListeGardeTableur> = {}): BilanListeGardeTableur {
+  return {
+    simulation: true,
+    creees: 1,
+    mises_a_jour: 1,
+    inchangees: 1,
+    ambigues: 1,
+    erreurs: 0,
+    retirees: 0,
+    premier_jour: '2026-10-31',
+    dernier_jour: '2026-11-06',
+    tour: {
+      ville: 'Abidjan',
+      tour: null,
+      etat: 'cree',
+      gardes: 115,
+      debut: '2026-10-31T08:00:00Z',
+      fin: '2026-11-07T08:00:00Z',
+    },
+    lignes: [
+      ligne(2, 'creer', 'Pharmacie Nouvelle'),
+      ligne(3, 'mettre_a_jour', 'Pharmacie de l’Étoile'),
+      ligne(4, 'inchangee', 'Pharmacie Latrille'),
+      ligne(5, 'ambigue', 'Pharmacie du Marché'),
+    ],
+    ...autres,
+  };
+}
+
+describe('ImportListeTableur', () => {
+  let fixture: ComponentFixture<ImportListeTableur>;
+  let http: HttpTestingController;
+
+  const racine = () => fixture.nativeElement as HTMLElement;
+  const texte = () => racine().textContent!.replace(/\s+/g, ' ');
+  const bouton = (libelle: string) =>
+    [...racine().querySelectorAll('button')].find((b) => b.textContent?.trim() === libelle);
+
+  /** Laisse la réponse simulée traverser firstValueFrom avant d'attendre le rendu. */
+  async function stable(): Promise<void> {
+    await new Promise((fin) => setTimeout(fin));
+    await fixture.whenStable();
+  }
+
+  async function cliquer(libelle: string) {
+    bouton(libelle)!.click();
+    await fixture.whenStable();
+    return http.expectOne(url);
+  }
+
+  async function repondre(
+    requete: ReturnType<HttpTestingController['expectOne']>,
+    b: BilanListeGardeTableur,
+  ) {
+    requete.flush({ success: true, data: b });
+    await stable();
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [ImportListeTableur],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: LOCALE_ID, useValue: 'fr' },
+        {
+          provide: TerritoireService,
+          useValue: {
+            villes: signal([{ id: 'vi_abidjan', nom: 'Abidjan' }]),
+            charger: () => Promise.resolve(),
+          },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(ImportListeTableur);
+    const page = fixture.componentInstance;
+    page['premierJour'] = '2026-10-31';
+    page['dernierJour'] = '2026-11-06';
+    page['fichier'].set(new File(['nom;telephone\n'], 'garde-semaine.csv', { type: 'text/csv' }));
+    fixture.detectChanges();
+    await stable();
+  });
+
+  afterEach(() => {
+    http.verify();
+    vi.restoreAllMocks();
+  });
+
+  it('envoie le fichier, la ville et la période en multipart, en simulation', async () => {
+    const requete = await cliquer('Simuler');
+
+    const corps = requete.request.body as FormData;
+    expect(requete.request.method).toBe('POST');
+    expect((corps.get('fichier') as File).name).toBe('garde-semaine.csv');
+    expect(corps.get('ville')).toBe('vi_abidjan');
+    expect(corps.get('premier_jour')).toBe('2026-10-31');
+    expect(corps.get('dernier_jour')).toBe('2026-11-06');
+    expect(corps.get('simulation')).toBe('1');
+    expect(corps.getAll('exclure[]')).toEqual([]);
+    expect(corps.has('texte')).toBe(false);
+    await repondre(requete, bilan());
+  });
+
+  it('donne le libellé de la liste de garde à chaque action', async () => {
+    await repondre(await cliquer('Simuler'), bilan());
+    fixture.componentInstance['filtre'].set('toutes');
+    await fixture.whenStable();
+
+    const resultats = [...racine().querySelectorAll('tbody tr')].map((tr) =>
+      tr.querySelectorAll('td')[3].textContent?.trim(),
+    );
+    expect(resultats).toEqual(['À créer', 'Reconnue, complétée', 'Reconnue', 'Ambiguë']);
+    expect(texte()).toContain('1 à créer · 2 reconnues · 1 ambiguë · 0 erreur');
+  });
+
+  it('annonce le brouillon à créer, avec la période et le nombre de gardes', async () => {
+    await repondre(await cliquer('Simuler'), bilan());
+
+    expect(texte()).toMatch(
+      /Brouillon à créer pour Abidjan, du sam\. 31 oct\. \d\d:00 au sam\. 7 nov\. \d\d:00 : 115 pharmacies de garde\./,
+    );
+  });
+
+  it('annonce le remplacement du brouillon actuel', async () => {
+    await repondre(
+      await cliquer('Simuler'),
+      bilan({ tour: { ...bilan().tour, tour: 'tg_1', etat: 'remplace' } }),
+    );
+
+    expect(texte()).toMatch(/Brouillon actuel à remplacer pour Abidjan, du sam\. 31 oct\./);
+  });
+
+  it('prévient en ocre qu’un tour déjà publié ne sera pas modifié', async () => {
+    await repondre(
+      await cliquer('Simuler'),
+      bilan({ tour: { ...bilan().tour, tour: 'tg_1', etat: 'deja_publie', gardes: 0 } }),
+    );
+
+    const phrase = [...racine().querySelectorAll('p')].find((p) =>
+      p.textContent?.includes('déjà publié'),
+    )!;
+    expect(phrase.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Le tour de cette période est déjà publié : il ne sera pas modifié.',
+    );
+    expect(phrase.className).toContain('text-ocre');
+  });
+
+  it('demande une nouvelle simulation après le retrait d’une ligne, qui part dans exclure[]', async () => {
+    await repondre(await cliquer('Simuler'), bilan());
+    fixture.componentInstance['filtre'].set('toutes');
+    await fixture.whenStable();
+
+    const latrille = [...racine().querySelectorAll('tbody tr')][2];
+    latrille.querySelector('button')!.click();
+    await fixture.whenStable();
+    expect(bouton('Importer en brouillon')).toBeUndefined();
+
+    const requete = await cliquer('Simuler à nouveau');
+    const corps = requete.request.body as FormData;
+    expect(corps.get('simulation')).toBe('1');
+    expect(corps.getAll('exclure[]')).toEqual(['4']);
+    await repondre(
+      requete,
+      bilan({
+        inchangees: 0,
+        retirees: 1,
+        lignes: bilan().lignes.map((l) => (l.ligne === 4 ? { ...l, action: 'retiree' } : l)),
+      }),
+    );
+
+    expect(bouton('Importer en brouillon')).toBeDefined();
+    expect(texte()).toContain('1 retirée');
+  });
+
+  it('importe en brouillon puis mène à la fiche du tour', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await repondre(await cliquer('Simuler'), bilan());
+
+    const requete = await cliquer('Importer en brouillon');
+    expect((requete.request.body as FormData).get('simulation')).toBe('0');
+    await repondre(
+      requete,
+      bilan({ simulation: false, tour: { ...bilan().tour, tour: 'tg_semaine' } }),
+    );
+
+    const lien = [...racine().querySelectorAll('a')].find((a) =>
+      a.textContent?.includes('Contrôler et publier le tour'),
+    )!;
+    expect(lien.getAttribute('href')).toBe('/gardes/tg_semaine');
+    expect(texte()).toMatch(/Brouillon créé pour Abidjan/);
+  });
+
+  it('affiche les erreurs 422 sous leur champ', async () => {
+    const requete = await cliquer('Simuler');
+    requete.flush(
+      {
+        success: false,
+        error: {
+          code: 'VALIDATION_FAILED',
+          message: 'Les données envoyées sont invalides.',
+          details: {
+            dernier_jour: ['Le dernier jour doit suivre le premier.'],
+            'exclure.0': ['Numéro de ligne invalide.'],
+          },
+        },
+      },
+      { status: 422, statusText: 'Unprocessable Content' },
+    );
+    await stable();
+
+    const champ = racine().querySelector<HTMLInputElement>('#tableur-dernier-jour')!;
+    expect(champ.getAttribute('aria-invalid')).toBe('true');
+    expect(
+      racine().querySelector(`#${champ.getAttribute('aria-describedby')}`)?.textContent,
+    ).toContain('Le dernier jour doit suivre le premier.');
+    expect(racine().querySelector('.erreur')?.textContent).toContain('Numéro de ligne invalide.');
+  });
+});
+
+describe('semaineDeGarde', () => {
+  it('propose le samedi qui vient et le vendredi suivant', () => {
+    expect(semaineDeGarde(new Date(2026, 10, 15))).toEqual({
+      premierJour: '2026-11-21',
+      dernierJour: '2026-11-27',
+    });
+  });
+
+  it('garde le jour même un samedi, y compris en fin de mois', () => {
+    expect(semaineDeGarde(new Date(2026, 9, 31))).toEqual({
+      premierJour: '2026-10-31',
+      dernierJour: '2026-11-06',
+    });
+  });
+});

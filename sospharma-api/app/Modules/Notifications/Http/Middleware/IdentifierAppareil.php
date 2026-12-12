@@ -7,6 +7,7 @@ namespace App\Modules\Notifications\Http\Middleware;
 use App\Commun\Http\AppareilCourant;
 use App\Modules\Notifications\Exceptions\AppareilNonReconnu;
 use App\Modules\Notifications\Models\Appareil;
+use App\Modules\Notifications\Services\ActiviteAppareils;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -18,6 +19,8 @@ use Symfony\Component\HttpFoundation\Response;
 class IdentifierAppareil
 {
     protected bool $obligatoire = true;
+
+    public function __construct(private readonly ActiviteAppareils $activite) {}
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -33,6 +36,7 @@ class IdentifierAppareil
         if ($appareil !== null) {
             $request->attributes->set(AppareilCourant::ATTRIBUT, $appareil->id);
             $request->attributes->set('appareil', $appareil);
+            $this->activite->noter($appareil);
         }
 
         return $next($request);

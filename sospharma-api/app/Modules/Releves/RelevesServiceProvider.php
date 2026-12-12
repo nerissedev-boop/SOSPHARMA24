@@ -8,6 +8,7 @@ use App\Commun\Erreurs\CodeErreur;
 use App\Commun\FournisseurModule;
 use App\Commun\Http\ApiResponse;
 use App\Commun\Http\AppareilCourant;
+use App\Modules\Releves\Console\ReprendrePositionsConfirmees;
 use App\Modules\Releves\Models\Releve;
 use App\Modules\Releves\Policies\RelevePolicy;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -24,6 +25,10 @@ class RelevesServiceProvider extends FournisseurModule
     protected function demarrer(): void
     {
         Gate::policy(Releve::class, RelevePolicy::class);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([ReprendrePositionsConfirmees::class]);
+        }
 
         // Limites lues à chaque requête (et non au démarrage) : modifiables par la configuration.
         RateLimiter::for('releves', function (Request $request): Limit {

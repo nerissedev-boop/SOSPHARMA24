@@ -11,6 +11,7 @@ use App\Modules\Territoire\Models\Zone;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -23,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property int|null $zone_id
  * @property bool $notification_garde
  * @property bool $actif
+ * @property Carbon|null $derniere_activite_le
  * @property-read Ville|null $ville
  * @property-read Zone|null $zone
  */

@@ -41,6 +41,9 @@ final class GestionPharmacies
         if (array_intersect(array_keys($donnees), ['ville', 'zone', 'latitude', 'longitude']) !== []) {
             $attributs += $this->localiser($donnees + ['latitude' => $pharmacie->lat(), 'longitude' => $pharmacie->lng()], $pharmacie);
         }
+        if (($attributs['position_confirmee_le'] ?? null) !== null && ($donnees['latitude'] ?? $pharmacie->latitude) === null) {
+            throw new DonneesInvalides('', ['position_confirmee' => ['Renseignez la position avant de la confirmer.']]);
+        }
         DB::transaction(function () use ($pharmacie, $attributs, $donnees): void {
             $pharmacie->update($attributs);
             $this->telephones->appliquerSaisie($pharmacie, $donnees, OrigineTelephone::Admin);
@@ -121,10 +124,14 @@ final class GestionPharmacies
     private function attributs(array $donnees): array
     {
         $attributs = array_intersect_key($donnees, array_flip([
-            'nom', 'adresse', 'quartier', 'latitude', 'longitude', 'h24', 'services', 'actif',
+            'nom', 'pharmacien', 'adresse', 'quartier', 'latitude', 'longitude', 'h24', 'services', 'actif',
         ]));
         if (($donnees['verifiee'] ?? false) === true) {
             $attributs['verifiee_le'] = now();
+        }
+        // Absente : la date reste, sauf si les coordonnées changent (Pharmacie::booted la remet à null).
+        if (array_key_exists('position_confirmee', $donnees)) {
+            $attributs['position_confirmee_le'] = filter_var($donnees['position_confirmee'], FILTER_VALIDATE_BOOLEAN) ? now() : null;
         }
 
         return $attributs;

@@ -44,7 +44,12 @@ use Throwable;
  *
  * Aperçu : `valeurs.telephone` est le premier numéro lu, `valeurs.telephones` la liste complète ; dans `changements`,
  * « telephones » signale des numéros ajoutés (`avant.telephones` : ceux de la fiche) et « whatsapp » un numéro
- * ajouté ou marqué WhatsApp.
+ * ajouté ou marqué WhatsApp. Après l'import, `pharmacie` donne aussi la fiche créée.
+ * Deux lignes à créer qui partagent un numéro, ou le même nom dans la même commune : la seconde est en erreur.
+ *
+ * `listeGarde` : le fichier est la liste de garde de l'Ordre (module Gardes), qui n'est pas l'annuaire de l'équipe.
+ * Une fiche reconnue n'est que complétée : numéros ajoutés, pharmacien, adresse, quartier, commune et position seulement s'ils
+ * manquent. La colonne `h24` est ignorée : la liste met « oui » à chaque pharmacie de garde, ce que porte déjà le tour.
  */
 final class ImportPharmacies
 {
@@ -71,7 +76,7 @@ final class ImportPharmacies
         'pharmacie', 'pharma', 'phcie', 'pcie', 'grande', 'la', 'le', 'les', 'de', 'du', 'des', 'l', 'd', 'et', 'nouvelle', 'sarl', 'sa',
     ];
 
-    private const CHAMPS = ['nom', 'adresse', 'quartier', 'latitude', 'longitude', 'h24', 'services'];
+    private const CHAMPS = ['nom', 'pharmacien', 'adresse', 'quartier', 'latitude', 'longitude', 'h24', 'services'];
 
     /** @var Collection<int, Pharmacie> */
     private Collection $fiches;
@@ -80,6 +85,11 @@ final class ImportPharmacies
     private array $parNumero = [];
 
     private NumerosTelephone $numeros;
+
+    private bool $listeGarde = false;
+
+    /** @var array<string, int> 10 derniers chiffres, ou « nom|commune », d'une fiche à créer → sa ligne */
+    private array $aCreer = [];
 
     public function __construct(
         private readonly GestionPharmacies $gestion,
@@ -92,10 +102,13 @@ final class ImportPharmacies
      */
     /**
      * @param  list<int>  $exclure  numéros de ligne retirés dans l'aperçu
+     * @param  bool  $listeGarde  fichier de la liste de garde (module Gardes) : fiche reconnue seulement complétée
      */
-    public function importer(Ville $ville, UploadedFile $fichier, bool $simulation = false, array $exclure = []): array
+    public function importer(Ville $ville, UploadedFile $fichier, bool $simulation = false, array $exclure = [], bool $listeGarde = false): array
     {
         $lignes = LecteurCsv::lire($fichier, self::COLONNES);
+        $this->listeGarde = $listeGarde;
+        $this->aCreer = [];
         $ville->loadMissing('pays');
         $this->numeros = NumerosTelephone::pour((string) ($ville->pays->indicatif ?? ''));
         $assurances = Assurance::query()->actives()->where('pays_id', $ville->pays_id)->pluck('id', 'slug');
@@ -128,6 +141,7 @@ final class ImportPharmacies
         if (! $simulation) {
             $this->appliquer($plan, $ville);
         }
+        $this->listeGarde = false;
 
         $compte = fn (string $action): int => count(array_filter($plan, fn (array $l): bool => $l['action'] === $action));
 
@@ -160,12 +174,13 @@ final class ImportPharmacies
 
         $donnees = array_filter([
             'nom' => $v['nom'],
+            'pharmacien' => trim((string) preg_replace('/\s+/u', ' ', $v['pharmacien'] ?? '')),
             'adresse' => $v['adresse'] ?? '',
             'quartier' => $v['quartier'] ?? '',
             'latitude' => str_replace(',', '.', $v['latitude'] ?? ''),
             'longitude' => str_replace(',', '.', $v['longitude'] ?? ''),
         ], fn (string $s): bool => $s !== '');
-        $h24 = mb_strtolower(trim($v['h24'] ?? ''));
+        $h24 = $this->listeGarde ? '' : mb_strtolower(trim($v['h24'] ?? ''));
         if ($h24 !== '') {
             $donnees['h24'] = in_array($h24, ['1', 'oui', 'true', 'vrai', 'o', 'x'], true);
         }
@@ -176,6 +191,7 @@ final class ImportPharmacies
 
         $messages = Validator::make($donnees, [
             'nom' => ['required', 'string', 'max:150'],
+            'pharmacien' => ['sometimes', 'string', 'max:120'],
             'adresse' => ['sometimes', 'string', 'max:255'],
             'quartier' => ['sometimes', 'string', 'max:100'],
             'latitude' => ['sometimes', 'required_with:longitude', 'numeric', 'between:-90,90'],
@@ -208,6 +224,7 @@ final class ImportPharmacies
 
         // Ce qui a été lu dans le fichier, pour l'aperçu de l'écran (téléphones déjà au format +225…).
         $ligne['valeurs'] = [
+            'pharmacien' => $donnees['pharmacien'] ?? null,
             'adresse' => $donnees['adresse'] ?? null,
             'quartier' => $donnees['quartier'] ?? null,
             'commune' => $zone?->nom ?? ($nomZone !== '' ? $nomZone : null),
@@ -245,7 +262,16 @@ final class ImportPharmacies
                 return ['messages' => ["Même fiche que la ligne {$dejaVues[$fiche->id]} : ligne écartée."], 'pharmacie' => self::resume($fiche)] + $ligne;
             }
             $dejaVues[$fiche->id] = $numero;
-            $changements = $this->changements($fiche, $donnees, $telephones->numeros, $whatsapps->numeros, $zone, $assurancesIds);
+            $changements = $this->changements($fiche, $donnees, $telephones->numeros, $whatsapps->numeros, $zone, $this->listeGarde ? [] : $assurancesIds);
+            if ($this->listeGarde) {
+                $changements = self::manquants($fiche, $changements);
+            }
+            // Une position mesurée sur place prime sur le tableur (Excel peut aussi arrondir les coordonnées) :
+            // l'équipe la change depuis la fiche, case « vérifiée sur place » comprise.
+            if (in_array('position', $changements, true) && $fiche->position_confirmee_le !== null) {
+                $changements = array_values(array_diff($changements, ['position']));
+                $ligne['messages'][] = 'Position confirmée sur place : les coordonnées du fichier sont ignorées.';
+            }
             if (! $fiche->actif) {
                 $ligne['messages'][] = 'Fiche désactivée : elle reste masquée dans l\'app.';
             }
@@ -264,6 +290,19 @@ final class ImportPharmacies
                 ),
                 'assurances_ids' => $assurancesIds,
             ] + $ligne;
+        }
+
+        $cles = array_map(fn (string $n): string => (string) NumerosTelephone::dixChiffres($n), array_merge($telephones->numeros, $whatsapps->numeros));
+        if (self::cleNom((string) $donnees['nom']) !== '') {
+            $cles[] = self::cleNom((string) $donnees['nom']).'|'.($zone?->id ?? '');
+        }
+        foreach ($cles as $cle) {
+            if ($cle !== '' && isset($this->aCreer[$cle])) {
+                return ['messages' => ["Même pharmacie que la ligne {$this->aCreer[$cle]} : ligne écartée."]] + $ligne;
+            }
+        }
+        foreach ($cles as $cle) {
+            $this->aCreer[$cle] = $numero;
         }
 
         if (! isset($donnees['adresse'])) {
@@ -298,7 +337,7 @@ final class ImportPharmacies
                 $ids[$idFiche] = true;
             }
         }
-        $memeNumero = $this->fiches->filter(fn (Pharmacie $p): bool => isset($ids[$p->id]));
+        $memeNumero = self::activesDAbord($this->fiches->filter(fn (Pharmacie $p): bool => isset($ids[$p->id])));
         if ($memeNumero->count() === 1) {
             $fiche = $memeNumero->first();
             $alerte = self::cleNom($fiche->nom) !== $cle ? "Trouvée par le téléphone, mais nommée « {$fiche->nom} » dans l'annuaire." : null;
@@ -323,11 +362,27 @@ final class ImportPharmacies
             $memeNom = $memeNom->filter(fn (Pharmacie $p): bool => (int) $p->zone_id === $zone->id || $p->zone_id === null);
         }
 
+        $memeNom = self::activesDAbord($memeNom);
+
         return match ($memeNom->count()) {
             0 => [null, null, null],
             1 => [$memeNom->first(), 'nom', null],
             default => [false, 'nom', $memeNom->count().' fiches portent ce nom : '.$memeNom->map(fn (Pharmacie $p): string => $p->id_public)->implode(', ').'. Ajoutez la colonne id.'],
         };
+    }
+
+    /**
+     * Un doublon désactivé ne rend pas la ligne ambiguë : s'il reste des fiches actives, seules elles comptent.
+     * Une fiche désactivée seule reste reconnue, pour ne pas la recréer.
+     *
+     * @param  Collection<int, Pharmacie>  $fiches
+     * @return Collection<int, Pharmacie>
+     */
+    private static function activesDAbord(Collection $fiches): Collection
+    {
+        $actives = $fiches->filter(fn (Pharmacie $p): bool => (bool) $p->actif);
+
+        return $actives->isNotEmpty() ? $actives : $fiches;
     }
 
     /**
@@ -353,7 +408,7 @@ final class ImportPharmacies
                 // « Etoile » pour « Pharmacie de l'Étoile » : même pharmacie, on garde le nom de l'annuaire.
                 'nom' => self::cleNom((string) $actuel) !== self::cleNom((string) $nouveau),
                 // « 12eme » / « 12EME », tiret long / court, point final : même adresse, rien à réécrire.
-                'adresse', 'quartier' => self::cle((string) $actuel) !== self::cle((string) $nouveau),
+                'adresse', 'quartier', 'pharmacien' => self::cle((string) $actuel) !== self::cle((string) $nouveau),
                 default => (string) $actuel !== (string) $nouveau,
             };
             if ($different) {
@@ -380,17 +435,18 @@ final class ImportPharmacies
         return array_values(array_unique(array_map(fn (string $c): string => in_array($c, ['latitude', 'longitude'], true) ? 'position' : $c, $changes)));
     }
 
-    /** @param  list<array<string, mixed>>  $plan */
-    private function appliquer(array $plan, Ville $ville): void
+    /** @param  list<array<string, mixed>>  $plan  les lignes créées reçoivent leur fiche (`pharmacie`) */
+    private function appliquer(array &$plan, Ville $ville): void
     {
         try {
-            DB::transaction(function () use ($plan, $ville): void {
-                foreach ($plan as $l) {
+            DB::transaction(function () use (&$plan, $ville): void {
+                foreach ($plan as &$l) {
                     if ($l['action'] === self::CREER) {
                         $donnees = $l['donnees'];
                         $localisation = $this->gestion->localiser($donnees + ['ville' => $ville->id_public, 'latitude' => null, 'longitude' => null], null);
                         unset($donnees['zone']);
                         $fiche = Pharmacie::query()->create($donnees + $localisation);
+                        $l['pharmacie'] = self::resume($fiche);
                         $this->ajouterAssurances($fiche, $l['assurances_ids']);
                         $this->ajouterNumeros($fiche, $l['numeros'], $l['whatsapps']);
                     } elseif ($l['action'] === self::METTRE_A_JOUR) {
@@ -429,10 +485,30 @@ final class ImportPharmacies
      */
     private function ajouterNumeros(Pharmacie $fiche, array $telephones, array $whatsapps): void
     {
-        $this->telephones->ajouter($fiche, $telephones, OrigineTelephone::Import);
+        $origine = $this->listeGarde ? OrigineTelephone::ListeGarde : OrigineTelephone::Import;
+        $this->telephones->ajouter($fiche, $telephones, $origine);
         foreach ($whatsapps as $numero) {
-            $this->telephones->ajouterWhatsapp($fiche, $numero, OrigineTelephone::Import);
+            $this->telephones->ajouterWhatsapp($fiche, $numero, $origine);
         }
+    }
+
+    /**
+     * Liste de garde : seuls les numéros et ce qui manque à la fiche ; un nom ou une adresse déjà saisis ne bougent pas.
+     *
+     * @param  list<string>  $changements
+     * @return list<string>
+     */
+    private static function manquants(Pharmacie $fiche, array $changements): array
+    {
+        return array_values(array_filter($changements, fn (string $champ): bool => match ($champ) {
+            'telephones', 'whatsapp' => true,
+            'adresse' => in_array($fiche->adresse, [null, '', self::ADRESSE_INCONNUE], true),
+            'quartier' => in_array($fiche->quartier, [null, ''], true),
+            'pharmacien' => in_array($fiche->pharmacien, [null, ''], true),
+            'zone' => $fiche->zone_id === null,
+            'position' => ! $fiche->aUnePosition(),
+            default => false,
+        }));
     }
 
     /**

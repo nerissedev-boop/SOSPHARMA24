@@ -20,7 +20,7 @@ use App\Modules\Territoire\Models\Zone;
  */
 final class ExportPharmacies
 {
-    public const COLONNES = ['id', 'nom', 'adresse', 'quartier', 'commune', 'telephone', 'whatsapp', 'latitude', 'longitude', 'h24', 'services', 'assurances'];
+    public const COLONNES = ['id', 'nom', 'pharmacien', 'adresse', 'quartier', 'commune', 'telephone', 'whatsapp', 'latitude', 'longitude', 'h24', 'services', 'assurances'];
 
     /** @var array<string, NumerosTelephone> par indicatif */
     private array $numeros = [];
@@ -58,6 +58,7 @@ final class ExportPharmacies
         return [
             $p->id_public,
             $p->nom,
+            $p->pharmacien,
             $p->adresse,
             $p->quartier,
             $p->zone !== null ? $this->commune($p->zone) : null,

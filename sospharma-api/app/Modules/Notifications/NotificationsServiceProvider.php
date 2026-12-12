@@ -7,6 +7,7 @@ namespace App\Modules\Notifications;
 use App\Commun\FournisseurModule;
 use App\Modules\Gardes\Events\TourGardePublie;
 use App\Modules\Notifications\Console\EnvoyerNotificationsGarde;
+use App\Modules\Notifications\Console\PurgerActiviteAppareils;
 use App\Modules\Notifications\Http\Middleware\IdentifierAppareil;
 use App\Modules\Notifications\Http\Middleware\IdentifierAppareilOptionnel;
 use App\Modules\Notifications\Listeners\NotifierPropositionTraitee;
@@ -35,7 +36,7 @@ class NotificationsServiceProvider extends FournisseurModule
         RateLimiter::for('appareils', fn (Request $request): Limit => Limit::perHour(20)->by('appareils|'.$request->ip()));
 
         if ($this->app->runningInConsole()) {
-            $this->commands([EnvoyerNotificationsGarde::class]);
+            $this->commands([EnvoyerNotificationsGarde::class, PurgerActiviteAppareils::class]);
         }
     }
 }

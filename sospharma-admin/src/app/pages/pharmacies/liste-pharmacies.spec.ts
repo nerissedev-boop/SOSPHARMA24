@@ -162,3 +162,101 @@ describe('ListePharmacies, export CSV', () => {
     expect(boutonExport().disabled).toBe(false);
   });
 });
+
+describe('ListePharmacies, position', () => {
+  let fixture: ComponentFixture<ListePharmacies>;
+  let http: HttpTestingController;
+
+  async function stable(): Promise<void> {
+    await new Promise((fin) => setTimeout(fin));
+    await fixture.whenStable();
+  }
+
+  const racine = () => fixture.nativeElement as HTMLElement;
+  const fiche = (id: string, position: boolean, confirmeeLe: string | null) => ({
+    id,
+    nom: `Pharmacie ${id}`,
+    adresse: 'Face au marché',
+    ville: null,
+    zone: null,
+    telephone: null,
+    position: position ? { lat: 5.36, lng: -3.96 } : null,
+    position_confirmee_le: confirmeeLe,
+    h24: false,
+    actif: true,
+    verifiee_le: null,
+  });
+
+  async function repondre(donnees: unknown[]) {
+    const req = http.expectOne((r) => r.url === `${base}/admin/pharmacies`);
+    req.flush({
+      success: true,
+      data: donnees,
+      meta: { pagination: { page: 1, per_page: 25, total: donnees.length, last_page: 1 } },
+    });
+    await stable();
+    return req;
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [ListePharmacies],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: SessionService, useValue: { estAdmin: () => false } },
+        {
+          provide: TerritoireService,
+          useValue: { villes: signal([]), charger: () => Promise.resolve() },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(ListePharmacies);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => http.verify());
+
+  it('colonne Position : confirmée avec sa date ; approximative et absente en ocre', async () => {
+    await repondre([
+      fiche('ph_releve', true, '2026-12-03T09:15:00Z'),
+      fiche('ph_osm', true, null),
+      fiche('ph_ordre', false, null),
+    ]);
+
+    const colonne = [...racine().querySelectorAll('th')].findIndex((th) =>
+      th.textContent?.includes('Position'),
+    );
+    const cellules = [...racine().querySelectorAll('tbody tr')].map(
+      (tr) => tr.querySelectorAll('td')[colonne],
+    );
+    const textes = cellules.map((td) => td.textContent?.replace(/\s+/g, ' ').trim());
+    expect(textes).toEqual(['Confirmée 3 Dec 2026', 'Approximative', 'Absente']);
+    expect(cellules[1].querySelector('.pastille-ocre')).not.toBeNull();
+    expect(cellules[2].querySelector('.pastille-ocre')).not.toBeNull();
+  });
+
+  it('« à vérifier sur place » envoie filter[position_confirmee]=0, « toutes » le retire', async () => {
+    await repondre([]);
+    const filtre = racine().querySelector('select[name="position"]') as HTMLSelectElement;
+    expect([...filtre.options].map((o) => o.textContent?.trim())).toEqual([
+      'Toutes positions',
+      'Position confirmée',
+      'Position à vérifier sur place',
+    ]);
+
+    filtre.value = '0';
+    filtre.dispatchEvent(new Event('change'));
+    await stable();
+    const req = await repondre([]);
+    expect(req.request.params.get('filter[position_confirmee]')).toBe('0');
+    expect(req.request.params.get('page')).toBe('1');
+
+    filtre.value = '';
+    filtre.dispatchEvent(new Event('change'));
+    await stable();
+    expect((await repondre([])).request.params.has('filter[position_confirmee]')).toBe(false);
+  });
+});

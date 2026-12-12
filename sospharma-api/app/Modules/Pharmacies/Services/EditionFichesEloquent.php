@@ -14,6 +14,7 @@ use App\Modules\Pharmacies\Models\Assurance;
 use App\Modules\Pharmacies\Models\Horaire;
 use App\Modules\Pharmacies\Models\Pharmacie;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 
 /** Implémentation Eloquent du contrat EditionFichesPharmacies (liée par PharmaciesServiceProvider). */
 final class EditionFichesEloquent implements EditionFichesPharmacies
@@ -66,7 +67,7 @@ final class EditionFichesEloquent implements EditionFichesPharmacies
         $pharmacie = Pharmacie::query()->create(
             array_intersect_key($champs, array_flip(self::CHAMPS_FICHE))
             + $this->gestion->localiserDansVille($lat, $lng, $villeId)
-            + ['latitude' => round($lat, 6), 'longitude' => round($lng, 6), 'verifiee_le' => now(), 'actif' => true]
+            + ['latitude' => round($lat, 6), 'longitude' => round($lng, 6), 'position_confirmee_le' => now(), 'verifiee_le' => now(), 'actif' => true]
         );
         $this->telephones->appliquerSaisie($pharmacie, $champs, OrigineTelephone::Agent);
         $this->ecrireLiens($pharmacie, $champs);
@@ -81,7 +82,8 @@ final class EditionFichesEloquent implements EditionFichesPharmacies
 
         $attributs = array_intersect_key($champs, array_flip(self::CHAMPS_FICHE)) + ['verifiee_le' => now()];
         if ($lat !== null && $lng !== null) {
-            $attributs += ['latitude' => round($lat, 6), 'longitude' => round($lng, 6)]
+            // Position mesurée sur place (relevé d'agent ou proposition envoyée depuis la pharmacie).
+            $attributs += ['latitude' => round($lat, 6), 'longitude' => round($lng, 6), 'position_confirmee_le' => now()]
                 + $this->gestion->localiserDansVille($lat, $lng, $pharmacie->ville_id);
         }
         $pharmacie->update($attributs);
@@ -99,6 +101,16 @@ final class EditionFichesEloquent implements EditionFichesPharmacies
         $pharmacie->update(['photo_facade' => $cheminPublic]);
 
         return $ancienne !== $cheminPublic ? $ancienne : null;
+    }
+
+    public function confirmerPosition(int $pharmacieId, CarbonInterface $le): bool
+    {
+        // Par la requête de base : ni modifie_le ni verifiee_le ne bougent, la fiche n'a pas changé.
+        return Pharmacie::query()->whereKey($pharmacieId)
+            ->whereNotNull('latitude')
+            ->whereNull('position_confirmee_le')
+            ->toBase()
+            ->update(['position_confirmee_le' => $le]) > 0;
     }
 
     public function assurancesInconnues(int $villeId, array $idsPublics): array
@@ -154,6 +166,7 @@ final class EditionFichesEloquent implements EditionFichesPharmacies
             photoFacadeUrl: $p->urlPhotoFacade(),
             verifieeLe: $p->verifiee_le !== null ? CarbonImmutable::instance($p->verifiee_le) : null,
             actif: $p->actif,
+            positionConfirmeeLe: $p->position_confirmee_le !== null ? CarbonImmutable::instance($p->position_confirmee_le) : null,
         );
     }
 }

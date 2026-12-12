@@ -103,6 +103,22 @@ it('rattache une fiche à vérifier quand on la confirme, sans écraser son num�
         ->and($this->saintJean->telephones()->pluck('numero')->all())->toBe(['+2250102030405', '+2250707070707']);
 });
 
+it('remplit le pharmacien s\'il manque, sans remplacer celui de la fiche', function (): void {
+    $this->saintJean->update(['pharmacien' => 'Dr Yao Marie']);
+
+    importerListe(['decisions' => [['rang' => 1, 'action' => 'rattacher']]])->assertCreated();
+
+    expect($this->lagunes->fresh()->pharmacien)->toBe('M. KOUASSI')
+        ->and($this->saintJean->fresh()->pharmacien)->toBe('Dr Yao Marie')
+        ->and(Pharmacie::query()->where('nom', 'Pharmacie du Commerce')->value('pharmacien'))->toBe('M. KONE');
+});
+
+it('ne garde pas un titre sans nom de pharmacien', function (): void {
+    expect(ImportListeGarde::pharmacien('MME -'))->toBeNull()
+        ->and(ImportListeGarde::pharmacien(null))->toBeNull()
+        ->and(ImportListeGarde::pharmacien('M.  KOFFI   Alain'))->toBe('M. KOFFI Alain');
+});
+
 it('rattache à la fiche choisie à la main, ou refuse une fiche inexistante', function (): void {
     importerListe(['decisions' => [['rang' => 2, 'action' => 'rattacher', 'pharmacie' => $this->saintJean->id_public]]])
         ->assertCreated()

@@ -2,7 +2,7 @@ import { DatePipe, formatDate } from '@angular/common';
 import { Component, LOCALE_ID, OnInit, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Download, FileUp, LucideAngularModule, MapPinOff, Search } from 'lucide-angular';
+import { Download, FileUp, LucideAngularModule, MapPin, MapPinOff, Search } from 'lucide-angular';
 import { firstValueFrom } from 'rxjs';
 import { ApiService, Parametres, messageErreur } from '../../noyau/api.service';
 import { SessionService } from '../../noyau/session.service';
@@ -11,7 +11,7 @@ import { Pagination, Pharmacie } from '../../noyau/types';
 import { EtatChargement } from '../../ui/chargement';
 import { PaginationListe } from '../../ui/pagination';
 
-/** Annuaire : recherche, filtres (ville, actives, 24 h/24) et accès à la fiche. */
+/** Annuaire : recherche, filtres (ville, actives, 24 h/24, position) et accès à la fiche. */
 @Component({
   selector: 'app-liste-pharmacies',
   imports: [
@@ -51,7 +51,7 @@ import { PaginationListe } from '../../ui/pagination';
       }
     </div>
 
-    <form class="carte mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5" (ngSubmit)="chercher()">
+    <form class="carte mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-6" (ngSubmit)="chercher()">
       <div class="relative lg:col-span-2">
         <lucide-icon [img]="Search" [size]="16" class="absolute top-2.5 left-3 text-texte-2" />
         <input name="q" class="champ pl-9" placeholder="Nom, quartier ou adresse" [(ngModel)]="q" />
@@ -73,6 +73,17 @@ import { PaginationListe } from '../../ui/pagination';
         <option value="">Tous horaires</option>
         <option value="1">24 h/24</option>
       </select>
+      <select
+        name="position"
+        class="champ"
+        aria-label="Position"
+        [(ngModel)]="positionFiltre"
+        (change)="chercher()"
+      >
+        <option value="">Toutes positions</option>
+        <option value="1">Position confirmée</option>
+        <option value="0">Position à vérifier sur place</option>
+      </select>
     </form>
 
     <div class="carte mt-4 overflow-x-auto p-0">
@@ -83,6 +94,7 @@ import { PaginationListe } from '../../ui/pagination';
             <th>Ville · commune</th>
             <th>Téléphone</th>
             <th>État</th>
+            <th>Position</th>
             <th>Vérifiée le</th>
           </tr>
         </thead>
@@ -114,12 +126,23 @@ import { PaginationListe } from '../../ui/pagination';
                   @if (p.h24) {
                     <span class="pastille-verte">24 h/24</span>
                   }
-                  @if (!p.position) {
-                    <span class="pastille-ocre gap-1"
-                      ><lucide-icon [img]="MapPinOff" [size]="12" /> Position à confirmer</span
-                    >
-                  }
                 </div>
+              </td>
+              <td class="whitespace-nowrap">
+                @if (!p.position) {
+                  <span class="pastille-ocre gap-1"
+                    ><lucide-icon [img]="MapPinOff" [size]="12" /> Absente</span
+                  >
+                } @else if (p.position_confirmee_le) {
+                  Confirmée
+                  <span class="text-texte-2 tabular-nums">{{
+                    p.position_confirmee_le | date: 'd MMM y'
+                  }}</span>
+                } @else {
+                  <span class="pastille-ocre gap-1"
+                    ><lucide-icon [img]="MapPin" [size]="12" /> Approximative</span
+                  >
+                }
               </td>
               <td class="whitespace-nowrap text-texte-2">
                 {{ p.verifiee_le ? (p.verifiee_le | date: 'd MMM y') : 'Jamais' }}
@@ -128,7 +151,7 @@ import { PaginationListe } from '../../ui/pagination';
           } @empty {
             @if (!charge()) {
               <tr>
-                <td colspan="5" class="py-8 text-center text-texte-2">
+                <td colspan="6" class="py-8 text-center text-texte-2">
                   Aucune pharmacie ne correspond.
                 </td>
               </tr>
@@ -155,12 +178,14 @@ export class ListePharmacies implements OnInit {
   protected ville = '';
   protected actifFiltre = '';
   protected h24 = '';
+  protected positionFiltre = '';
 
   protected readonly pharmacies = signal<Pharmacie[]>([]);
   protected readonly pagination = signal<Pagination | null>(null);
   protected readonly charge = signal(false);
   protected readonly erreur = signal<string | null>(null);
   protected readonly Search = Search;
+  protected readonly MapPin = MapPin;
   protected readonly MapPinOff = MapPinOff;
   protected readonly FileUp = FileUp;
   protected readonly Download = Download;
@@ -189,6 +214,7 @@ export class ListePharmacies implements OnInit {
       'filter[ville]': this.ville,
       'filter[actif]': this.actifFiltre,
       'filter[h24]': this.h24,
+      'filter[position_confirmee]': this.positionFiltre,
     };
     try {
       const r = await firstValueFrom(

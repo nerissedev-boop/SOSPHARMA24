@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Pharmacies\Contrats;
 
 use App\Commun\Geo\Rectangle;
+use Carbon\CarbonInterface;
 
 /**
  * Partie publique du module Pharmacies pour les modules au-dessus (Relevés) :
@@ -17,6 +18,7 @@ use App\Commun\Geo\Rectangle;
  *   horaires (list<{jour, ouverture, fermeture}>, remplace toutes les plages),
  *   assurances (list<{id: as_…, tiers_payant?: bool, remarque?: string}>, remplace toutes les assurances).
  * Les écritures marquent la fiche « vérifiée maintenant ». Elles doivent être appelées dans la transaction de l'appelant.
+ * Les coordonnées passées à creer() et mettreAJour() sont tenues pour mesurées sur place (position confirmée).
  */
 interface EditionFichesPharmacies
 {
@@ -43,6 +45,14 @@ interface EditionFichesPharmacies
      * @return string|null chemin de l'ancienne photo, que l'appelant peut supprimer après validation de la transaction
      */
     public function definirPhotoFacade(int $pharmacieId, string $cheminPublic): ?string;
+
+    /**
+     * Reprise de l'existant : date la position actuelle comme mesurée sur place le $le, si elle a des
+     * coordonnées et n'est pas déjà confirmée. Ne touche ni aux coordonnées ni à la vérification de la fiche.
+     *
+     * @return bool vrai si la fiche a été modifiée
+     */
+    public function confirmerPosition(int $pharmacieId, CarbonInterface $le): bool;
 
     /**
      * Assurances (identifiants publics) inconnues, désactivées ou d'un autre pays que la ville.

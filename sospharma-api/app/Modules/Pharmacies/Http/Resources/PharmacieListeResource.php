@@ -36,6 +36,8 @@ class PharmacieListeResource extends JsonResource
             'whatsapp' => $p->whatsapp,
             // null : position à confirmer (l'app affiche la pharmacie sans distance ni point sur la carte).
             'position' => $p->aUnePosition() ? ['lat' => $p->lat(), 'lng' => $p->lng()] : null,
+            // Faux : position d'OSM, d'un import ou d'une saisie ; l'app affiche « ≈ 1,2 km » et conseille d'appeler.
+            'position_confirmee' => $p->positionConfirmee(),
             'h24' => $p->h24,
             'statut' => $statut->statut->value,
             'prochaine_ouverture' => Dates::iso($statut->prochaineOuverture),

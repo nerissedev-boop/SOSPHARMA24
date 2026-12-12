@@ -1,0 +1,409 @@
+import { formatDate } from '@angular/common';
+import { Component, LOCALE_ID, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { Download, FileUp, LucideAngularModule } from 'lucide-angular';
+import { firstValueFrom } from 'rxjs';
+import { ApiService, ErreurApi, messageErreur } from '../../noyau/api.service';
+import { TerritoireService } from '../../noyau/territoire.service';
+import { BilanListeGardeTableur } from '../../noyau/types';
+import {
+  ACTIONS_IMPORT,
+  ApercuImport,
+  FiltreApercu,
+  telechargerModele,
+} from '../pharmacies/apercu-import';
+
+/** Champs du formulaire dont l'API peut renvoyer une erreur (422) : affichée sous le champ. */
+type Champ = 'ville' | 'premier_jour' | 'dernier_jour' | 'fichier';
+const CHAMPS: Champ[] = ['ville', 'premier_jour', 'dernier_jour', 'fichier'];
+
+/** Une fiche reconnue n'est que complétée : « mise à jour » dirait plus que ce que l'import fait. */
+const ACTIONS = {
+  ...ACTIONS_IMPORT,
+  mettre_a_jour: { texte: 'Reconnue, complétée', classe: 'pastille-verte' },
+  inchangee: { texte: 'Reconnue', classe: 'pastille-grise' },
+};
+
+const FILTRES: { cle: FiltreApercu; texte: string }[] = [
+  { cle: 'toutes', texte: 'Toutes' },
+  { cle: 'a_regarder', texte: 'À regarder' },
+  { cle: 'creer', texte: 'À créer' },
+  { cle: 'mettre_a_jour', texte: 'Complétées' },
+  { cle: 'inchangee', texte: 'Reconnues' },
+];
+
+/** Lignes mises de garde : toutes peuvent être retirées du tour. */
+const DE_GARDE = ['creer', 'mettre_a_jour', 'inchangee'];
+
+function jourIso(d: Date): string {
+  const deux = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
+}
+
+/** Le tour de garde va du samedi au vendredi : celui qui commence ce samedi, ou aujourd'hui si on est samedi. */
+export function semaineDeGarde(aujourdhui: Date): { premierJour: string; dernierJour: string } {
+  const a = aujourdhui.getFullYear();
+  const m = aujourdhui.getMonth();
+  const samedi = aujourdhui.getDate() + ((6 - aujourdhui.getDay() + 7) % 7);
+  return {
+    premierJour: jourIso(new Date(a, m, samedi)),
+    dernierJour: jourIso(new Date(a, m, samedi + 6)),
+  };
+}
+
+function pluriel(n: number, un: string, plusieurs: string): string {
+  return `${n} ${n > 1 ? plusieurs : un}`;
+}
+
+function memes(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
+  return a.size === b.size && [...a].every((n) => b.has(n));
+}
+
+/**
+ * Liste de garde de la semaine en tableur, au format de l'import des pharmacies : simuler, retirer des lignes,
+ * puis importer le brouillon du tour de la ville. Admin seulement (le fichier peut créer des fiches).
+ */
+@Component({
+  selector: 'app-import-liste-tableur',
+  imports: [FormsModule, RouterLink, LucideAngularModule, ApercuImport],
+  template: `
+    <p class="mt-4 max-w-3xl text-sm text-texte-2">
+      Le fichier de la semaine, au format de l’import des pharmacies. Chaque pharmacie reconnue est
+      mise de garde&nbsp;; sa fiche reçoit seulement ce qui lui manque (numéros, adresse, commune).
+      Une pharmacie inconnue est créée. La colonne h24 est ignorée.
+    </p>
+
+    <div class="carte mt-4 space-y-4">
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <label class="etiquette" for="tableur-ville">Ville</label>
+          <select
+            id="tableur-ville"
+            name="ville"
+            class="champ"
+            [(ngModel)]="ville"
+            (ngModelChange)="oublierApercu('ville')"
+            [attr.aria-invalid]="!!erreursChamps()['ville']"
+            [attr.aria-describedby]="erreursChamps()['ville'] ? 'erreur-ville' : null"
+          >
+            <option value="" disabled>Choisir…</option>
+            @for (v of territoire.villes(); track v.id) {
+              <option [value]="v.id">{{ v.nom }}</option>
+            }
+          </select>
+          @if (erreursChamps()['ville']; as e) {
+            <p id="erreur-ville" class="mt-1 text-xs text-alerte-texte">{{ e }}</p>
+          }
+        </div>
+        <div>
+          <label class="etiquette" for="tableur-premier-jour">Premier jour</label>
+          <input
+            id="tableur-premier-jour"
+            name="premier_jour"
+            type="date"
+            class="champ tabular-nums"
+            [(ngModel)]="premierJour"
+            (ngModelChange)="oublierApercu('premier_jour')"
+            [attr.aria-invalid]="!!erreursChamps()['premier_jour']"
+            [attr.aria-describedby]="
+              erreursChamps()['premier_jour'] ? 'erreur-premier-jour' : 'aide-periode'
+            "
+          />
+          @if (erreursChamps()['premier_jour']; as e) {
+            <p id="erreur-premier-jour" class="mt-1 text-xs text-alerte-texte">{{ e }}</p>
+          }
+        </div>
+        <div>
+          <label class="etiquette" for="tableur-dernier-jour">Dernier jour</label>
+          <input
+            id="tableur-dernier-jour"
+            name="dernier_jour"
+            type="date"
+            class="champ tabular-nums"
+            [(ngModel)]="dernierJour"
+            (ngModelChange)="oublierApercu('dernier_jour')"
+            [attr.aria-invalid]="!!erreursChamps()['dernier_jour']"
+            [attr.aria-describedby]="
+              erreursChamps()['dernier_jour'] ? 'erreur-dernier-jour' : 'aide-periode'
+            "
+          />
+          @if (erreursChamps()['dernier_jour']; as e) {
+            <p id="erreur-dernier-jour" class="mt-1 text-xs text-alerte-texte">{{ e }}</p>
+          }
+        </div>
+        <div>
+          <span class="etiquette">Fichier CSV</span>
+          <label
+            class="bouton-secondaire w-full cursor-pointer has-focus-visible:ring-2 has-focus-visible:ring-marque"
+          >
+            <lucide-icon [img]="FileUp" [size]="16" />
+            <span class="truncate">{{ fichier()?.name ?? 'Choisir un fichier…' }}</span>
+            <input
+              type="file"
+              name="fichier"
+              accept=".csv,text/csv,text/plain"
+              class="sr-only"
+              [attr.aria-invalid]="!!erreursChamps()['fichier']"
+              [attr.aria-describedby]="erreursChamps()['fichier'] ? 'erreur-fichier' : null"
+              (change)="choisir($event)"
+            />
+          </label>
+          @if (erreursChamps()['fichier']; as e) {
+            <p id="erreur-fichier" class="mt-1 text-xs text-alerte-texte">{{ e }}</p>
+          }
+        </div>
+      </div>
+      <p id="aide-periode" class="text-xs text-texte-2">
+        Le tour va du premier jour 08:00 au lendemain du dernier jour 08:00. Colonnes du
+        fichier&nbsp;: celles de l’import des pharmacies, avec le même modèle.
+        <button
+          type="button"
+          class="ml-1 inline-flex items-center gap-1 text-marque hover:underline"
+          (click)="telechargerModele()"
+        >
+          <lucide-icon [img]="Download" [size]="12" /> Télécharger le modèle
+        </button>
+      </p>
+      <div>
+        <button
+          type="button"
+          class="bouton-principal"
+          [disabled]="!pret() || envoi()"
+          (click)="envoyer(true)"
+        >
+          {{ envoi() && !bilan() ? 'Lecture…' : 'Simuler' }}
+        </button>
+      </div>
+      @if (erreur()) {
+        <p class="erreur" role="alert">{{ erreur() }}</p>
+      }
+    </div>
+
+    @if (bilan(); as b) {
+      <div class="carte mt-5">
+        <app-apercu-import
+          [bilan]="b"
+          [retirees]="retirees()"
+          [actions]="actions"
+          [filtres]="filtres"
+          [retirables]="deGarde"
+          [(filtre)]="filtre"
+          (basculer)="basculer($event)"
+        >
+          <h2>
+            {{ b.simulation ? 'Simulation : rien n’est encore enregistré' : 'Brouillon importé' }}
+          </h2>
+          <p
+            class="mt-1 text-sm"
+            [class.text-ocre]="b.tour.etat === 'deja_publie'"
+            [class.font-medium]="b.tour.etat === 'deja_publie'"
+            aria-live="polite"
+          >
+            {{ phraseTour() }}
+          </p>
+          <p class="mt-1 text-sm tabular-nums">
+            <span class="text-marque-fonce"
+              >{{ b.creees }}
+              {{ b.simulation ? 'à créer' : b.creees > 1 ? 'créées' : 'créée' }}</span
+            >
+            · {{ compte(b.mises_a_jour + b.inchangees, 'reconnue', 'reconnues') }} ·
+            <span [class.text-ocre]="b.ambigues > 0">{{
+              compte(b.ambigues, 'ambiguë', 'ambiguës')
+            }}</span>
+            ·
+            <span [class.text-ocre]="b.erreurs > 0">{{
+              compte(b.erreurs, 'erreur', 'erreurs')
+            }}</span>
+            @if (b.retirees) {
+              · {{ compte(b.retirees, 'retirée', 'retirées') }}
+            }
+          </p>
+        </app-apercu-import>
+
+        @if (b.simulation) {
+          <div class="mt-4 flex flex-wrap items-center gap-3 border-t border-filet pt-4">
+            @if (aJour()) {
+              <button
+                type="button"
+                class="bouton-principal"
+                [disabled]="envoi()"
+                (click)="envoyer(false)"
+              >
+                Importer en brouillon
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="bouton-principal"
+                [disabled]="envoi()"
+                (click)="envoyer(true)"
+              >
+                Simuler à nouveau
+              </button>
+              <span class="text-sm text-texte-2"
+                >Vous avez retiré ou remis des lignes. Simulez à nouveau pour voir le tour à jour
+                avant de l’importer.</span
+              >
+            }
+            @if (aJour() && b.ambigues + b.erreurs > 0) {
+              <span class="text-sm text-texte-2"
+                >Les lignes ambiguës ou en erreur ne seront pas de garde. Corrigez le fichier
+                (colonne id pour une ambiguë) et simulez à nouveau.</span
+              >
+            }
+          </div>
+        } @else if (b.tour.tour) {
+          <div class="mt-4 flex flex-wrap items-center gap-3 border-t border-filet pt-4">
+            <a [routerLink]="['/gardes', b.tour.tour]" class="bouton-principal">
+              {{
+                b.tour.etat === 'deja_publie'
+                  ? 'Ouvrir le tour publié'
+                  : 'Contrôler et publier le tour'
+              }}
+            </a>
+            @if (b.tour.etat !== 'deja_publie') {
+              <span class="text-sm text-texte-2"
+                >Rien n’est visible dans l’app avant la publication.</span
+              >
+            }
+          </div>
+        }
+      </div>
+    }
+  `,
+})
+export class ImportListeTableur implements OnInit {
+  private readonly api = inject(ApiService);
+  private readonly locale = inject(LOCALE_ID);
+  protected readonly territoire = inject(TerritoireService);
+
+  protected ville = '';
+  protected premierJour = semaineDeGarde(new Date()).premierJour;
+  protected dernierJour = semaineDeGarde(new Date()).dernierJour;
+  protected readonly fichier = signal<File | null>(null);
+  protected readonly bilan = signal<BilanListeGardeTableur | null>(null);
+  protected readonly filtre = signal<FiltreApercu>('toutes');
+  protected readonly envoi = signal(false);
+  protected readonly erreur = signal<string | null>(null);
+  protected readonly erreursChamps = signal<Partial<Record<Champ, string>>>({});
+  protected readonly retirees = signal<ReadonlySet<number>>(new Set());
+  /** Lignes retirées à la dernière simulation : on n'importe que le tour que l'aperçu a montré. */
+  private readonly retireesSimulees = signal<ReadonlySet<number>>(new Set());
+  protected readonly aJour = computed(() => memes(this.retirees(), this.retireesSimulees()));
+
+  protected readonly actions = ACTIONS;
+  protected readonly filtres = FILTRES;
+  protected readonly deGarde = DE_GARDE;
+  protected readonly telechargerModele = telechargerModele;
+  protected readonly FileUp = FileUp;
+  protected readonly Download = Download;
+
+  protected readonly phraseTour = computed(() => {
+    const b = this.bilan();
+    if (!b) return '';
+    const t = b.tour;
+    if (t.etat === 'deja_publie')
+      return 'Le tour de cette période est déjà publié : il ne sera pas modifié.';
+    const periode = `du ${this.date(t.debut)} au ${this.date(t.fin)} : ${pluriel(t.gardes, 'pharmacie', 'pharmacies')} de garde.`;
+    if (t.etat === 'remplace')
+      return b.simulation
+        ? `Brouillon actuel à remplacer pour ${t.ville}, ${periode}`
+        : `Brouillon remplacé pour ${t.ville}, ${periode}`;
+    return b.simulation
+      ? `Brouillon à créer pour ${t.ville}, ${periode}`
+      : `Brouillon créé pour ${t.ville}, ${periode}`;
+  });
+
+  ngOnInit(): void {
+    void this.territoire.charger().then(() => {
+      if (!this.ville && this.territoire.villes().length === 1) {
+        this.ville = this.territoire.villes()[0].id;
+      }
+    });
+  }
+
+  protected compte(n: number, un: string, plusieurs: string): string {
+    return pluriel(n, un, plusieurs);
+  }
+
+  protected pret(): boolean {
+    return !!this.ville && !!this.premierJour && !!this.dernierJour && !!this.fichier();
+  }
+
+  /** Ville, dates ou fichier changés : l'aperçu ne correspond plus, il faut simuler à nouveau. */
+  protected oublierApercu(champ: Champ): void {
+    this.bilan.set(null);
+    this.retirees.set(new Set());
+    this.retireesSimulees.set(new Set());
+    this.erreursChamps.update(({ [champ]: _, ...autres }) => autres);
+  }
+
+  protected choisir(evenement: Event): void {
+    const entree = evenement.target as HTMLInputElement;
+    this.fichier.set(entree.files?.[0] ?? null);
+    entree.value = '';
+    this.oublierApercu('fichier');
+  }
+
+  protected basculer(ligne: number): void {
+    this.retirees.update((avant) => {
+      const apres = new Set(avant);
+      if (!apres.delete(ligne)) apres.add(ligne);
+      return apres;
+    });
+  }
+
+  private date(iso: string): string {
+    return formatDate(iso, 'EEE d MMM HH:mm', this.locale);
+  }
+
+  protected async envoyer(simulation: boolean): Promise<void> {
+    const fichier = this.fichier();
+    if (!fichier || !this.pret()) return;
+    if (!simulation && !confirm('Importer le brouillon du tour et créer les fiches nouvelles ?'))
+      return;
+
+    const formulaire = new FormData();
+    formulaire.append('fichier', fichier);
+    formulaire.append('ville', this.ville);
+    formulaire.append('premier_jour', this.premierJour);
+    formulaire.append('dernier_jour', this.dernierJour);
+    formulaire.append('simulation', simulation ? '1' : '0');
+    const retirees = this.retirees();
+    for (const n of retirees) formulaire.append('exclure[]', String(n));
+
+    this.envoi.set(true);
+    this.erreur.set(null);
+    this.erreursChamps.set({});
+    try {
+      const b = await firstValueFrom(
+        this.api.post<BilanListeGardeTableur>('admin/listes-garde/import', formulaire),
+      );
+      this.bilan.set(b);
+      this.retireesSimulees.set(retirees);
+      if (simulation) this.filtre.set(b.ambigues + b.erreurs > 0 ? 'a_regarder' : 'toutes');
+    } catch (e) {
+      this.afficherErreur(e);
+    } finally {
+      this.envoi.set(false);
+    }
+  }
+
+  /** 422 : chaque erreur sous son champ ; le reste (lignes exclues, autre cause) en message général. */
+  private afficherErreur(e: unknown): void {
+    if (!(e instanceof ErreurApi) || e.statut !== 422) {
+      this.erreur.set(messageErreur(e));
+      return;
+    }
+    const parChamp: Partial<Record<Champ, string>> = {};
+    const autres: string[] = [];
+    for (const [cle, messages] of Object.entries(e.details)) {
+      if ((CHAMPS as string[]).includes(cle)) parChamp[cle as Champ] = messages[0];
+      else if (messages[0]) autres.push(messages[0]);
+    }
+    this.erreursChamps.set(parChamp);
+    if (autres.length) this.erreur.set(autres.join(' '));
+    else if (!Object.keys(parChamp).length) this.erreur.set(e.message);
+  }
+}

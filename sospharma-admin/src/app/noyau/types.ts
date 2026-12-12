@@ -52,6 +52,8 @@ export interface AssurancePharmacie {
 export interface Pharmacie {
   id: string;
   nom: string;
+  /** Pharmacien titulaire (« M. KOFFI Alain ») : back-office seulement. */
+  pharmacien: string | null;
   adresse: string;
   quartier: string | null;
   ville: Reference | null;
@@ -59,6 +61,8 @@ export interface Pharmacie {
   telephone: string | null;
   whatsapp: string | null;
   position: { lat: number; lng: number } | null;
+  /** Relevé sur place (agent, pharmacie, ou case cochée au back-office) ; null : position approximative. */
+  position_confirmee_le: string | null;
   h24: boolean;
   services: string[];
   photo_facade: string | null;
@@ -207,6 +211,8 @@ export interface LigneImportPharmacie {
   messages: string[];
   /** Ce qui a été lu dans le fichier (téléphones au format +225…). */
   valeurs?: {
+    /** Absent des anciennes versions de l'API. */
+    pharmacien?: string | null;
     adresse: string | null;
     quartier: string | null;
     commune: string | null;
@@ -234,4 +240,43 @@ export interface BilanImportPharmacies {
   /** Lignes retirées à la main dans l'aperçu (absent des anciennes versions de l'API). */
   retirees?: number;
   lignes: LigneImportPharmacie[];
+}
+
+/** Liste de garde en tableur (POST admin/listes-garde/import avec `fichier`) : le bilan de l'import des pharmacies, la période et le tour. */
+export interface BilanListeGardeTableur extends BilanImportPharmacies {
+  premier_jour: string;
+  dernier_jour: string;
+  tour: {
+    ville: string;
+    /** `null` en simulation quand le brouillon est à créer. */
+    tour: string | null;
+    etat: 'cree' | 'remplace' | 'deja_publie';
+    gardes: number;
+    debut: string;
+    fin: string;
+  };
+}
+
+export type Regroupement = 'jour' | 'semaine' | 'mois';
+
+/** GET admin/statistiques/utilisateurs : téléphones anonymes, une activité par jour au plus. */
+export interface StatistiquesUtilisateurs {
+  periode: { du: string; au: string; regroupement: Regroupement };
+  totaux: {
+    /** Depuis toujours (une réinstallation compte comme une nouvelle). */
+    installations: number;
+    /** Le jour `periode.au`, et sur les 7 et 30 jours qui finissent ce jour-là. */
+    actifs_jour: number;
+    actifs_7_jours: number;
+    actifs_30_jours: number;
+    par_plateforme: { android: number; ios: number; inconnue: number };
+  };
+  /** Une entrée par période, zéros compris, dans l'ordre chronologique. */
+  series: {
+    debut: string;
+    installations: number;
+    actifs: number;
+    actifs_android: number;
+    actifs_ios: number;
+  }[];
 }

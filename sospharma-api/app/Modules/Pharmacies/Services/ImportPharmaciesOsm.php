@@ -36,11 +36,11 @@ final class ImportPharmaciesOsm
 
     /**
      * @param  list<array<string, mixed>>  $elements  éléments Overpass (type, id, lat/lon ou center, tags)
-     * @return array{creees: int, mises_a_jour: int, rattachees: int, verifiees_intactes: int, sans_nom: int, hors_zone: int}
+     * @return array{creees: int, mises_a_jour: int, rattachees: int, verifiees_intactes: int, positions_confirmees_gardees: int, sans_nom: int, hors_zone: int}
      */
     public function importer(array $elements, bool $simulation = false): array
     {
-        $bilan = ['creees' => 0, 'mises_a_jour' => 0, 'rattachees' => 0, 'verifiees_intactes' => 0, 'sans_nom' => 0, 'hors_zone' => 0];
+        $bilan = ['creees' => 0, 'mises_a_jour' => 0, 'rattachees' => 0, 'verifiees_intactes' => 0, 'positions_confirmees_gardees' => 0, 'sans_nom' => 0, 'hors_zone' => 0];
 
         foreach ($elements as $element) {
             $tags = (array) ($element['tags'] ?? []);
@@ -80,8 +80,14 @@ final class ImportPharmaciesOsm
                     continue;
                 }
                 $bilan['mises_a_jour']++;
+                $miseAJour = $attributs;
+                if ($existante->position_confirmee_le !== null) {
+                    // Position mesurée sur place : elle prime sur OSM, la commune avec elle.
+                    $miseAJour = array_diff_key($miseAJour, array_flip(['latitude', 'longitude', 'ville_id', 'zone_id']));
+                    $bilan['positions_confirmees_gardees']++;
+                }
                 if (! $simulation) {
-                    $this->enregistrer($existante, $attributs + $this->seulementVides($existante, $complements));
+                    $this->enregistrer($existante, $miseAJour + $this->seulementVides($existante, $complements));
                 }
 
                 continue;

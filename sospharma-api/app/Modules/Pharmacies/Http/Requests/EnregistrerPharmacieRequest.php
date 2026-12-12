@@ -17,6 +17,7 @@ class EnregistrerPharmacieRequest extends RequeteApi
 
         return [
             'nom' => [$requis, 'string', 'max:150'],
+            'pharmacien' => ['sometimes', 'nullable', 'string', 'max:120'],
             'adresse' => [$requis, 'string', 'max:255'],
             'quartier' => ['sometimes', 'nullable', 'string', 'max:100'],
             'ville' => [$this->isMethod('post') ? 'required_without:zone' : 'sometimes', 'string', 'exists:villes,id_public'],
@@ -32,6 +33,9 @@ class EnregistrerPharmacieRequest extends RequeteApi
             'assurances' => ['prohibited'],
             // Vrai : la fiche vient d'être vérifiée (met verifiee_le à maintenant).
             'verifiee' => ['sometimes', 'boolean'],
+            // Vrai : l'équipe atteste que la position a été vérifiée sur place ; faux : elle redevient approximative.
+            // Absent : inchangée, sauf si latitude ou longitude changent (elle redevient approximative).
+            'position_confirmee' => ['sometimes', 'boolean'],
             'actif' => ['sometimes', 'boolean'],
         ];
     }

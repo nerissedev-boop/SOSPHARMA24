@@ -20,6 +20,7 @@ class PharmacieAdminResource extends JsonResource
         return [
             'id' => $this->id_public,
             'nom' => $this->nom,
+            'pharmacien' => $this->pharmacien,
             'adresse' => $this->adresse,
             'quartier' => $this->quartier,
             'ville' => $this->relationLoaded('ville') ? ['id' => $this->ville->id_public, 'nom' => $this->ville->nom] : null,
@@ -28,6 +29,7 @@ class PharmacieAdminResource extends JsonResource
             'whatsapp' => $this->whatsapp,
             'telephones' => $this->resource->loadMissing('telephones')->telephones->map(fn (TelephonePharmacie $t): array => $t->enLigne())->values()->all(),
             'position' => $this->aUnePosition() ? ['lat' => $this->lat(), 'lng' => $this->lng()] : null,
+            'position_confirmee_le' => Dates::iso($this->position_confirmee_le),
             'h24' => $this->h24,
             'services' => $this->services ?? [],
             'photo_facade' => $this->urlPhotoFacade(),

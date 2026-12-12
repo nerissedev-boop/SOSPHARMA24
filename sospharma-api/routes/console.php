@@ -23,3 +23,6 @@ Schedule::command('sauvegarde:base')->dailyAt('02:30')->withoutOverlapping();
 
 // Ménage : jetons Sanctum expirés.
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
+
+// Ménage : jours d'utilisation des appareils de plus de 400 jours (statistiques d'utilisateurs).
+Schedule::command('notifications:purger-activite')->dailyAt('03:15')->withoutOverlapping();

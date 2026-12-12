@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Commun\Securite\Role;
 use App\Modules\Pharmacies\Models\Pharmacie;
+use App\Modules\Pharmacies\Services\ImportPharmacies;
 use Illuminate\Http\UploadedFile;
 use Laravel\Sanctum\Sanctum;
 
@@ -65,6 +66,42 @@ it('départage deux homonymes par la position, sinon signale la ligne ambiguë',
         ->and($bilan['lignes'][1]['action'])->toBe('ambigue')
         ->and($bilan['lignes'][1]['messages'][0])->toContain('ph_marche1')
         ->and($this->marche->fresh()->quartier)->toBeNull();
+});
+
+it('lit la colonne pharmacien : l\'annuaire la remplace, la liste de garde la complète seulement', function (): void {
+    $this->etoile->update(['pharmacien' => 'Dr Yao Marie']);
+
+    $bilan = importerPharmacies($this, "id;nom;pharmacien\nph_etoile;Pharmacie de l'Étoile;M. KOFFI Alain\nph_marche1;Pharmacie du Marché;MME  BAMBA\n");
+
+    expect($bilan['lignes'][0]['changements'])->toBe(['pharmacien'])
+        ->and($bilan['lignes'][0]['avant']['pharmacien'])->toBe('Dr Yao Marie')
+        ->and($bilan['lignes'][1]['valeurs']['pharmacien'])->toBe('MME BAMBA')
+        ->and($this->etoile->fresh()->pharmacien)->toBe('M. KOFFI Alain')
+        ->and($this->marche->fresh()->pharmacien)->toBe('MME BAMBA');
+
+    $this->marche2->update(['pharmacien' => null]);
+    $liste = app(ImportPharmacies::class)->importer(
+        $this->ville,
+        fichierPharmacies("id;nom;pharmacien\nph_etoile;Pharmacie de l'Étoile;M. AUTRE\nph_marche2;Pharmacie du Marché;M. TRAORE\n"),
+        listeGarde: true,
+    );
+
+    expect($liste['lignes'][0]['action'])->toBe('inchangee')
+        ->and($this->etoile->fresh()->pharmacien)->toBe('M. KOFFI Alain')
+        ->and($this->marche2->fresh()->pharmacien)->toBe('M. TRAORE');
+});
+
+it('ignore un homonyme désactivé, mais reconnaît une fiche désactivée seule', function (): void {
+    $this->marche->update(['actif' => false]);
+    $this->etoile->update(['actif' => false]);
+
+    $bilan = importerPharmacies($this, "nom;quartier\nPharmacie du Marche;Riviera\nPharmacie de l'Etoile;Plateau\n", simulation: true);
+
+    expect($bilan['lignes'][0]['action'])->toBe('mettre_a_jour')
+        ->and($bilan['lignes'][0]['pharmacie']['id'])->toBe('ph_marche2')
+        ->and($bilan['lignes'][1]['action'])->toBe('mettre_a_jour')
+        ->and($bilan['lignes'][1]['pharmacie']['id'])->toBe('ph_etoile')
+        ->and($bilan['creees'])->toBe(0);
 });
 
 it('reconnaît la colonne id, laisse les cellules vides et signale une fiche inchangée', function (): void {

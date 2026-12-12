@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import {
   CalendarDays,
+  ChartLine,
   Flag,
   LayoutDashboard,
   LifeBuoy,
@@ -35,12 +36,21 @@ interface Entree {
         [class.-translate-x-full]="!menuOuvert()"
       >
         <div class="flex items-center gap-3 px-5 py-5">
-          <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-marque text-lg font-bold">+</div>
+          <div
+            class="flex h-9 w-9 items-center justify-center rounded-lg bg-marque text-lg font-bold"
+          >
+            +
+          </div>
           <div>
             <div class="font-semibold leading-tight">SOS Pharma 24</div>
             <div class="text-xs text-white/60">Back-office</div>
           </div>
-          <button type="button" class="ml-auto lg:hidden" (click)="menuOuvert.set(false)" aria-label="Fermer le menu">
+          <button
+            type="button"
+            class="ml-auto lg:hidden"
+            (click)="menuOuvert.set(false)"
+            aria-label="Fermer le menu"
+          >
             <lucide-icon [img]="X" [size]="20" />
           </button>
         </div>
@@ -61,7 +71,10 @@ interface Entree {
         <div class="border-t border-white/10 px-5 py-4 text-sm">
           <div class="font-medium">{{ session.compte()?.nom }}</div>
           <div class="text-xs text-white/60">
-            {{ role() }}@if (session.compte()?.ville; as v) { · {{ v.nom }} }
+            {{ role() }}
+            @if (session.compte()?.ville; as v) {
+              · {{ v.nom }}
+            }
           </div>
           <button
             type="button"
@@ -74,7 +87,12 @@ interface Entree {
       </aside>
 
       @if (menuOuvert()) {
-        <div class="fixed inset-0 z-20 bg-voile/55 lg:hidden" aria-hidden="true" (click)="menuOuvert.set(false)"></div><!-- ui-check-ignore : raccourci souris, le clavier ferme par « Fermer le menu » -->
+        <div
+          class="fixed inset-0 z-20 bg-voile/55 lg:hidden"
+          aria-hidden="true"
+          (click)="menuOuvert.set(false)"
+        ></div>
+        <!-- ui-check-ignore : raccourci souris, le clavier ferme par « Fermer le menu » -->
       }
 
       <div class="flex min-w-0 flex-1 flex-col">
@@ -104,6 +122,7 @@ export class Coquille {
     { lien: '/gardes', texte: 'Gardes', icone: CalendarDays },
     { lien: '/signalements', texte: 'Signalements', icone: Flag },
     { lien: '/support', texte: 'Support', icone: LifeBuoy },
+    { lien: '/statistiques', texte: 'Statistiques', icone: ChartLine, adminSeulement: true },
     { lien: '/comptes', texte: 'Comptes', icone: Users, adminSeulement: true },
   ];
 

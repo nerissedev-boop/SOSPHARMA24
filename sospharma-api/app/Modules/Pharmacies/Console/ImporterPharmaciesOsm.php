@@ -39,6 +39,7 @@ class ImporterPharmaciesOsm extends Command
         $this->table(['Résultat', 'Nombre'], [
             ['Fiches créées (à vérifier)', $bilan['creees']],
             ['Fiches importées mises à jour', $bilan['mises_a_jour']],
+            ['Dont mises à jour sans toucher leur position confirmée', $bilan['positions_confirmees_gardees']],
             ['Fiches existantes rattachées', $bilan['rattachees']],
             ['Fiches vérifiées laissées telles quelles', $bilan['verifiees_intactes']],
             ['Ignorées : sans nom', $bilan['sans_nom']],

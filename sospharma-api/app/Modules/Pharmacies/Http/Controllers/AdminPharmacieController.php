@@ -77,8 +77,10 @@ class AdminPharmacieController extends Controller
     public function store(EnregistrerPharmacieRequest $request): JsonResponse
     {
         Gate::authorize('create', Pharmacie::class);
+        $pharmacie = $this->gestion->creer($request->validated());
+        $this->journaliserPosition($request, $pharmacie);
 
-        return ApiResponse::created(new PharmacieAdminResource($this->gestion->creer($request->validated())));
+        return ApiResponse::created(new PharmacieAdminResource($pharmacie));
     }
 
     public function show(Pharmacie $pharmacie): JsonResponse
@@ -91,8 +93,23 @@ class AdminPharmacieController extends Controller
     public function update(EnregistrerPharmacieRequest $request, Pharmacie $pharmacie): JsonResponse
     {
         Gate::authorize('update', $pharmacie);
+        $this->gestion->modifier($pharmacie, $request->validated());
+        $this->journaliserPosition($request, $pharmacie);
 
-        return ApiResponse::ok(new PharmacieAdminResource($this->gestion->modifier($pharmacie, $request->validated())));
+        return ApiResponse::ok(new PharmacieAdminResource($pharmacie));
+    }
+
+    /** Attester (ou retirer) une position vérifiée sur place change ce que l'app affiche : on garde qui l'a fait. */
+    private function journaliserPosition(EnregistrerPharmacieRequest $request, Pharmacie $pharmacie): void
+    {
+        if (! $request->has('position_confirmee')) {
+            return;
+        }
+        Log::info('Position de pharmacie attestée par l\'équipe', [
+            'pharmacie' => $pharmacie->id_public,
+            'compte_id' => $request->compte()?->idInterne(),
+            'position_confirmee' => $request->boolean('position_confirmee'),
+        ]);
     }
 
     public function destroy(Pharmacie $pharmacie): JsonResponse
@@ -131,7 +148,14 @@ class AdminPharmacieController extends Controller
      */
     private function liste(Request $request): array
     {
-        $p = ParametresListe::depuis($request, ['ville', 'zone', 'actif', 'h24', 'assurances'], ['nom' => 'nom', 'cree_le' => 'created_at', 'verifiee_le' => 'verifiee_le'], true, ['nom', 'asc']);
+        $p = ParametresListe::depuis(
+            $request,
+            ['ville', 'zone', 'actif', 'h24', 'assurances', 'position_confirmee'],
+            ['nom' => 'nom', 'cree_le' => 'created_at', 'verifiee_le' => 'verifiee_le', 'position_confirmee_le' => 'position_confirmee_le'],
+            true,
+            ['nom', 'asc'],
+        );
+        $confirmee = $p->filtreBooleen('position_confirmee');
         /** @var CompteAvecRole $compte */
         $compte = $request->user();
 
@@ -143,6 +167,9 @@ class AdminPharmacieController extends Controller
             ->when($p->filtre('zone') !== null, fn ($r) => $r->whereHas('zone', fn ($s) => $s->where('id_public', $p->filtre('zone'))))
             ->when($p->filtreBooleen('actif') !== null, fn ($r) => $r->where('actif', $p->filtreBooleen('actif')))
             ->when($p->filtreBooleen('h24') !== null, fn ($r) => $r->where('h24', $p->filtreBooleen('h24')))
+            // 0 : « à vérifier sur place », position approximative ou absente.
+            ->when($confirmee === true, fn ($r) => $r->whereNotNull('latitude')->whereNotNull('position_confirmee_le'))
+            ->when($confirmee === false, fn ($r) => $r->where(fn ($s) => $s->whereNull('latitude')->orWhereNull('position_confirmee_le')))
             ->when($assurances !== null, fn ($r) => FiltresPharmacies::appliquerAssurances($r, (array) $assurances))
             ->when($p->q !== null, function ($r) use ($p): void {
                 $motif = '%'.addcslashes((string) $p->q, '%_\\').'%';

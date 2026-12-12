@@ -25,7 +25,7 @@ beforeEach(function (): void {
     $retiree = creerAssurance($pays, 'Ancienne mutuelle', slug: 'ancienne', actif: false);
 
     $this->etoile = creerPharmacie($this->ville, [
-        'id_public' => 'ph_etoile', 'nom' => 'Pharmacie de l\'Étoile', 'zone_id' => $cocody->id, 'quartier' => 'Riviera 2',
+        'id_public' => 'ph_etoile', 'nom' => 'Pharmacie de l\'Étoile', 'pharmacien' => 'M. KOFFI Alain', 'zone_id' => $cocody->id, 'quartier' => 'Riviera 2',
         'adresse' => 'Face au marché; près du "grand carrefour"', 'h24' => true, 'services' => ['Parapharmacie', 'Orthopédie'],
         'telephone' => '+2252722496136',
     ]);
@@ -97,16 +97,16 @@ it('écrit un CSV pour Excel : BOM, point-virgule, colonnes de l\'import, numér
     $parId = collect(array_slice($lignes, 1))->keyBy(0);
     $quartierPlateau = $this->ville->zones()->where('nom', 'Plateau')->where('type', TypeZone::Commune)->value('id_public');
 
-    expect($contenu)->toStartWith("\xEF\xBB\xBFid;nom;adresse;")
-        ->and($lignes[0])->toBe(['id', 'nom', 'adresse', 'quartier', 'commune', 'telephone', 'whatsapp', 'latitude', 'longitude', 'h24', 'services', 'assurances'])
+    expect($contenu)->toStartWith("\xEF\xBB\xBFid;nom;pharmacien;adresse;")
+        ->and($lignes[0])->toBe(['id', 'nom', 'pharmacien', 'adresse', 'quartier', 'commune', 'telephone', 'whatsapp', 'latitude', 'longitude', 'h24', 'services', 'assurances'])
         ->and($lignes)->toHaveCount(4)
         ->and($parId['ph_etoile'])->toBe([
-            'ph_etoile', 'Pharmacie de l\'Étoile', 'Face au marché; près du "grand carrefour"', 'Riviera 2', 'Cocody',
+            'ph_etoile', 'Pharmacie de l\'Étoile', 'M. KOFFI Alain', 'Face au marché; près du "grand carrefour"', 'Riviera 2', 'Cocody',
             '27 22 49 61 36 / 07 07 00 00 02', '07 07 00 00 02', '5.355000', '-3.970000', 'oui', 'Parapharmacie | Orthopédie', 'cmu | mugef-ci',
         ])
-        ->and($parId['ph_belair'])->toBe(['ph_belair', 'Pharmacie Bel Air', 'Adresse à vérifier', '', '', '00 225 00 00 00 01 01', '', '', '', 'non', '', ''])
+        ->and($parId['ph_belair'])->toBe(['ph_belair', 'Pharmacie Bel Air', '', 'Adresse à vérifier', '', '', '00 225 00 00 00 01 01', '', '', '', 'non', '', ''])
         ->and($parId['ph_stjean'])->toBe([
-            'ph_stjean', 'Pharmacie Saint-Jean', "'@Carrefour Duncan Porte 2", '', $quartierPlateau,
+            'ph_stjean', 'Pharmacie Saint-Jean', '', "'@Carrefour Duncan Porte 2", '', $quartierPlateau,
             '00 33 61 23 45 67 8 / 05 05 05 05 05', '05 05 05 05 05', '5.355000', '-3.970000', 'non', "'=Livraison | Vaccins", '',
         ]);
 });

@@ -32,18 +32,21 @@ export const routes: Routes = [
       {
         path: 'pharmacies',
         title: 'Pharmacies · SOS Pharma 24',
-        loadComponent: () => import('./pages/pharmacies/liste-pharmacies').then((m) => m.ListePharmacies),
+        loadComponent: () =>
+          import('./pages/pharmacies/liste-pharmacies').then((m) => m.ListePharmacies),
       },
       {
         path: 'pharmacies/import',
         canActivate: [adminSeulement],
         title: 'Importer des pharmacies · SOS Pharma 24',
-        loadComponent: () => import('./pages/pharmacies/import-pharmacies').then((m) => m.ImportPharmacies),
+        loadComponent: () =>
+          import('./pages/pharmacies/import-pharmacies').then((m) => m.ImportPharmacies),
       },
       {
         path: 'pharmacies/:id',
         title: 'Fiche pharmacie · SOS Pharma 24',
-        loadComponent: () => import('./pages/pharmacies/fiche-pharmacie').then((m) => m.FichePharmacie),
+        loadComponent: () =>
+          import('./pages/pharmacies/fiche-pharmacie').then((m) => m.FichePharmacie),
       },
       {
         path: 'gardes',
@@ -64,12 +67,20 @@ export const routes: Routes = [
       {
         path: 'signalements',
         title: 'Signalements · SOS Pharma 24',
-        loadComponent: () => import('./pages/signalements/signalements').then((m) => m.Signalements),
+        loadComponent: () =>
+          import('./pages/signalements/signalements').then((m) => m.Signalements),
       },
       {
         path: 'support',
         title: 'Support · SOS Pharma 24',
         loadComponent: () => import('./pages/support/support').then((m) => m.Support),
+      },
+      {
+        path: 'statistiques',
+        canActivate: [adminSeulement],
+        title: 'Statistiques · SOS Pharma 24',
+        loadComponent: () =>
+          import('./pages/statistiques/statistiques').then((m) => m.Statistiques),
       },
       {
         path: 'comptes',

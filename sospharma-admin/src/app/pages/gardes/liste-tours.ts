@@ -15,12 +15,21 @@ import { PaginationListe } from '../../ui/pagination';
 /** Tours de garde : brouillons à contrôler et publier, tours publiés. */
 @Component({
   selector: 'app-liste-tours',
-  imports: [FormsModule, RouterLink, DatePipe, LucideAngularModule, PaginationListe, EtatChargement],
+  imports: [
+    FormsModule,
+    RouterLink,
+    DatePipe,
+    LucideAngularModule,
+    PaginationListe,
+    EtatChargement,
+  ],
   template: `
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1>Tours de garde</h1>
-        <p class="mt-1 text-sm text-texte-2">Un tour couvre une ville sur une période ; l'app ne montre que les tours publiés.</p>
+        <p class="mt-1 text-sm text-texte-2">
+          Un tour couvre une ville sur une période ; l'app ne montre que les tours publiés.
+        </p>
       </div>
       <div class="flex flex-wrap gap-2">
         @if (session.estAdmin()) {
@@ -40,21 +49,45 @@ import { PaginationListe } from '../../ui/pagination';
           <label class="etiquette" for="ville">Ville</label>
           <select id="ville" name="ville" class="champ" required [(ngModel)]="nouvelleVille">
             <option value="" disabled>Choisir…</option>
-            @for (v of villesPossibles(); track v.id) { <option [value]="v.id">{{ v.nom }}</option> }
+            @for (v of villesPossibles(); track v.id) {
+              <option [value]="v.id">{{ v.nom }}</option>
+            }
           </select>
         </div>
         <div>
           <label class="etiquette" for="debut">Début</label>
-          <input id="debut" name="debut" type="datetime-local" class="champ" required [(ngModel)]="debut" />
+          <input
+            id="debut"
+            name="debut"
+            type="datetime-local"
+            class="champ"
+            required
+            [(ngModel)]="debut"
+          />
         </div>
         <div>
           <label class="etiquette" for="fin">Fin</label>
-          <input id="fin" name="fin" type="datetime-local" class="champ" required [(ngModel)]="fin" />
+          <input
+            id="fin"
+            name="fin"
+            type="datetime-local"
+            class="champ"
+            required
+            [(ngModel)]="fin"
+          />
         </div>
         <div class="flex items-end">
-          <button type="submit" class="bouton-principal w-full" [disabled]="!nouvelleVille || !debut || !fin">Créer le brouillon</button>
+          <button
+            type="submit"
+            class="bouton-principal w-full"
+            [disabled]="!nouvelleVille || !debut || !fin"
+          >
+            Créer le brouillon
+          </button>
         </div>
-        @if (erreurCreation()) { <p class="erreur sm:col-span-4">{{ erreurCreation() }}</p> }
+        @if (erreurCreation()) {
+          <p class="erreur sm:col-span-4">{{ erreurCreation() }}</p>
+        }
       </form>
     }
 
@@ -62,10 +95,17 @@ import { PaginationListe } from '../../ui/pagination';
       @if (session.estAdmin()) {
         <select name="fville" class="champ max-w-xs" [(ngModel)]="ville" (change)="charger(1)">
           <option value="">Toutes les villes</option>
-          @for (v of territoire.villes(); track v.id) { <option [value]="v.id">{{ v.nom }}</option> }
+          @for (v of territoire.villes(); track v.id) {
+            <option [value]="v.id">{{ v.nom }}</option>
+          }
         </select>
       }
-      <select name="fstatut" class="champ max-w-xs" [(ngModel)]="statutFiltre" (change)="charger(1)">
+      <select
+        name="fstatut"
+        class="champ max-w-xs"
+        [(ngModel)]="statutFiltre"
+        (change)="charger(1)"
+      >
         <option value="">Tous les statuts</option>
         <option value="brouillon">Brouillons</option>
         <option value="publie">Publiés</option>
@@ -75,25 +115,45 @@ import { PaginationListe } from '../../ui/pagination';
     <div class="carte mt-4 overflow-x-auto p-0">
       <table class="tableau">
         <thead>
-          <tr><th>Période</th><th>Ville</th><th>Pharmacies</th><th>Statut</th><th>Saisi par</th></tr>
+          <tr>
+            <th>Période</th>
+            <th>Ville</th>
+            <th>Pharmacies</th>
+            <th>Statut</th>
+            <th>Saisi par</th>
+          </tr>
         </thead>
         <tbody>
           @for (t of tours(); track t.id) {
             <tr class="cursor-pointer" (click)="ouvrir(t)">
               <td class="whitespace-nowrap">
-                <a [routerLink]="['/gardes', t.id]" class="font-medium text-marque-fonce hover:underline">
+                <a
+                  [routerLink]="['/gardes', t.id]"
+                  class="font-medium text-marque-fonce hover:underline"
+                >
                   {{ t.debut | date: 'EEE d MMM HH:mm' }} → {{ t.fin | date: 'EEE d MMM HH:mm' }}
                 </a>
               </td>
-              <td>{{ t.ville?.nom }}@if (t.secteur) { · {{ t.secteur.nom }} }</td>
+              <td>
+                {{ t.ville?.nom }}
+                @if (t.secteur) {
+                  · {{ t.secteur.nom }}
+                }
+              </td>
               <td>{{ t.nombre_gardes ?? '—' }}</td>
               <td>
-                <span [class]="t.statut === 'publie' ? 'pastille-verte' : 'pastille-ocre'">{{ statut(t.statut) }}</span>
+                <span [class]="t.statut === 'publie' ? 'pastille-verte' : 'pastille-ocre'">{{
+                  statut(t.statut)
+                }}</span>
               </td>
               <td class="text-texte-2">{{ t.saisi_par?.nom ?? '—' }}</td>
             </tr>
           } @empty {
-            @if (!charge()) { <tr><td colspan="5" class="py-8 text-center text-texte-2">Aucun tour.</td></tr> }
+            @if (!charge()) {
+              <tr>
+                <td colspan="5" class="py-8 text-center text-texte-2">Aucun tour.</td>
+              </tr>
+            }
           }
         </tbody>
       </table>
