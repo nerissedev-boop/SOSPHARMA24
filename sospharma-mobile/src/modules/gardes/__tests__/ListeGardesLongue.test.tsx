@@ -79,7 +79,8 @@ describe('Écran Pharmacies de garde, longue liste', () => {
     // Yopougon (4 restantes, plus proche) avant Abobo (6) ; les deux repliées.
     expect(
       screen.getByRole('button', {
-        name: 'Yopougon, 4 de garde, la plus proche à 11 km',
+        // Copiées de Pharmacie de la Paix, position approximative : « environ » à l'oral.
+        name: 'Yopougon, 4 de garde, la plus proche à environ 11 km',
       }),
     ).toBeTruthy();
     expect(screen.queryByText('Pharmacie Lointaine 4')).toBeNull();

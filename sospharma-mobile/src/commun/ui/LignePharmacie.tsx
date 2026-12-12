@@ -4,7 +4,7 @@ import Animated from 'react-native-reanimated';
 
 import type { StatutPharmacie } from '../api/schema';
 import type { TonStatut } from '../regles/libelles';
-import { distanceKm } from '../lib/format';
+import { approximatif, distanceKm, environ } from '../lib/format';
 import { t } from '../lib/i18n';
 import { CIBLE_TACTILE } from '../theme/espacements';
 import { rayons } from '../theme/rayons';
@@ -47,6 +47,8 @@ export type PropsLignePharmacie = {
   assurance?: boolean;
   /** Badge « Position à confirmer » : pas de position GPS, donc ni distance ni itinéraire. */
   positionAConfirmer?: boolean;
+  /** Position pas relevée sur place : « ≈ 0,9 km », « ≈ 11 min », sans badge (la plupart le sont au début). */
+  positionApproximative?: boolean;
   /** Temps de marche affiché seulement en deçà de cette distance (mètres) ; absent : toujours. */
   marcheJusquA?: number;
   /** Première ligne de la surface : coins hauts arrondis, pas de filet au-dessus. */
@@ -79,6 +81,7 @@ export function LignePharmacie({
   onAppeler,
   assurance = false,
   positionAConfirmer = false,
+  positionApproximative = false,
   marcheJusquA,
   premiere = true,
   derniere = true,
@@ -88,9 +91,13 @@ export function LignePharmacie({
   const { couleurs: c } = useTheme();
   // Sous le doigt, la ligne se teinte de vert pâle : l'appui est confirmé même sur un téléphone lent.
   const [appuyee, setAppuyee] = useState(false);
-  const distance = positionAConfirmer ? '' : distanceKm(distanceM);
-  const marche = distance && marcheMin !== null && (marcheJusquA === undefined || (distanceM ?? Infinity) < marcheJusquA) ? t('commun.min', { valeur: marcheMin }) : null;
-  const description = [nom, libelleStatut, restriction, assurance ? t('commun.votreAssurance') : null, positionAConfirmer ? t('commun.positionAConfirmer') : distance, commune]
+  const distance = positionAConfirmer ? '' : distanceKm(distanceM, positionApproximative);
+  const marche =
+    distance && marcheMin !== null && (marcheJusquA === undefined || (distanceM ?? Infinity) < marcheJusquA)
+      ? approximatif(t('commun.min', { valeur: marcheMin }), positionApproximative)
+      : null;
+  const distanceLue = positionAConfirmer ? t('commun.positionAConfirmer') : environ(distanceKm(distanceM), positionApproximative);
+  const description = [nom, libelleStatut, restriction, assurance ? t('commun.votreAssurance') : null, distanceLue, commune]
     .filter(Boolean)
     .join(', ');
   const garde = variante === 'garde';

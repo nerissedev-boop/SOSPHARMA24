@@ -106,6 +106,14 @@ describe('Ligne de liste imprimée (refonte v2)', () => {
     expect(screen.getByTestId('l-position')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Position à confirmer/ })).toBeTruthy();
   });
+
+  it('position approximative : « ≈ » devant la distance et la marche, « environ » à l’oral, pas de badge', async () => {
+    await rendre(<LignePharmacie {...base} variante="garde" commune="Cocody" positionApproximative onPress={jest.fn()} />);
+    expect(screen.getByText('≈ 0,9 km')).toBeTruthy();
+    expect(screen.getByText(/≈ 11 min · Cocody/)).toBeTruthy();
+    expect(screen.queryByTestId('l-position')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Pharmacie Gazelle, Ouverte jusqu’à 23:00, environ 0,9 km, Cocody' })).toBeTruthy();
+  });
 });
 
 describe('Carte « la plus proche » (une seule, partout)', () => {
@@ -163,6 +171,14 @@ describe('Carte « la plus proche » (une seule, partout)', () => {
     expect(screen.queryByTestId('b-repere')).toBeNull();
     expect(screen.getByTestId('b-details')).toHaveTextContent('0,7 km · 9 min à pied · Cocody');
     expect(screen.queryByText('La plus proche')).toBeNull();
+  });
+
+  it('position approximative : « ≈ » à l’écran, « environ » pour le lecteur d’écran, « Y aller » gardé', async () => {
+    await rendre(<CartePlusProche {...carte} positionApproximative onPress={jest.fn()} onAppeler={jest.fn()} onYAller={jest.fn()} />);
+    expect(screen.getByTestId('b-details')).toHaveTextContent(/^≈\s0,7 km · ≈\s9 min à pied$/);
+    expect(screen.queryByTestId('b-position')).toBeNull();
+    expect(screen.getByRole('button', { name: /^La plus proche : Pharmacie de la Paix, De garde, ouverte toute la nuit, environ 0,7 km, environ 9 min à pied, / })).toBeTruthy();
+    expect(screen.getByText('Y aller')).toBeTruthy();
   });
 
   it('position à confirmer : badge et pas de « Y aller »', async () => {

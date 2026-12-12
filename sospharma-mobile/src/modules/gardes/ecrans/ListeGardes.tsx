@@ -13,6 +13,7 @@ import {
   comparerDistance,
   jourMois,
   marquerSortieVersAutreApp,
+  positionApproximative,
   repereEtCommune,
   signalerErreur,
   t,
@@ -226,6 +227,7 @@ function ListeGardes() {
         restriction={detailGarde(p, fuseau).restriction}
         assurance={p.accepte_mes_assurances === true}
         positionAConfirmer={p.latitude === null}
+        positionApproximative={positionApproximative(p)}
         marcheJusquA={MARCHE_UTILE_M}
         distanceM={p.distance_m}
         marcheMin={p.marche_min}
@@ -250,6 +252,7 @@ function ListeGardes() {
       photoUrl={premiere.photo_url}
       assurance={premiere.accepte_mes_assurances === true}
       positionAConfirmer={premiere.latitude === null}
+      positionApproximative={positionApproximative(premiere)}
       conseil
       onPress={() => ouvrir(premiere)}
       onAppeler={premiere.telephone ? () => tel(premiere) : undefined}

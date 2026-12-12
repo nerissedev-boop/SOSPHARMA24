@@ -19,10 +19,13 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { reactionPour } from '@/commun/api';
 import {
+  approximatif,
   dateCourte,
   distanceKm,
+  environ,
   heureLocale,
   marquerSortieVersAutreApp,
+  positionApproximative,
   signalerErreur,
   t,
   telephoneAffiche,
@@ -280,13 +283,17 @@ function Fiche() {
   const jour = heureLocale(new Date(), fuseau).jourSemaine;
   // Position à confirmer : ni distance ni « Y aller », un badge et un conseil d'appeler.
   const sansPosition = fiche.latitude === null || fiche.longitude === null;
+  // Position venue d'OSM ou d'un import : « ≈ 1,2 km » et une ligne ocre qui conseille d'appeler.
+  const approximative = !sansPosition && positionApproximative(fiche);
   const accepte = accepteMesAssurances(fiche, miennes);
   const numero = fiche.telephone ? telephoneAffiche(fiche.telephone, pays?.indicatif) : null;
   const communeVille = [fiche.commune, fiche.ville].filter(Boolean).join(', ');
-  const distance = !sansPosition && fiche.distance_m !== null ? distanceKm(fiche.distance_m) : null;
-  const marche = distance && fiche.marche_min !== null ? t('fiche.aPied', { minutes: fiche.marche_min }) : null;
-  const suite = [marche, fiche.commune].filter(Boolean).join(' · ');
-  const metaLue = [sansPosition ? t('commun.positionAConfirmer') : null, distance, marche, fiche.commune].filter(Boolean).join(', ');
+  const distance = !sansPosition && fiche.distance_m !== null ? distanceKm(fiche.distance_m) : '';
+  const marche = distance && fiche.marche_min !== null ? t('fiche.aPied', { minutes: fiche.marche_min }) : '';
+  const suite = [approximatif(marche, approximative), fiche.commune].filter(Boolean).join(' · ');
+  const metaLue = [sansPosition ? t('commun.positionAConfirmer') : null, environ(distance, approximative), environ(marche, approximative), fiche.commune]
+    .filter(Boolean)
+    .join(', ');
   const entree = (rang: number) => (squeletteVu ? apparitionLigne(rang) : undefined);
   const facade = <FacadeIllustree taille="grande" largeur={104} style={[StyleSheet.absoluteFill, styles.facade]} testID="fiche-facade" />;
   // Taxi ou proche qui conduit : l'adresse, la commune et le lien de position, par WhatsApp ou SMS (l'habitude Yango).
@@ -348,7 +355,7 @@ function Fiche() {
                   <Texte variante="texte" couleur={c.texteSecondaire}>
                     {distance ? (
                       <Texte variante="distanceGrande" style={styles.chiffres}>
-                        {distance}
+                        {approximatif(distance, approximative)}
                       </Texte>
                     ) : null}
                     {distance && suite ? ' · ' : null}
@@ -370,6 +377,11 @@ function Fiche() {
             {sansPosition ? (
               <Texte variante="petit" couleur={c.texteSecondaire} testID="fiche-conseil-appeler">
                 {t('commun.positionAConfirmerTexte')}
+              </Texte>
+            ) : null}
+            {approximative ? (
+              <Texte variante="petit" couleur={c.ocreTexte} testID="fiche-position-approximative">
+                {t('commun.positionApproximative')}
               </Texte>
             ) : null}
 

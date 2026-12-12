@@ -1,4 +1,4 @@
-import { dateCourte, distanceKm } from '../format';
+import { dateCourte, distanceKm, environ } from '../format';
 import { appliquerLangue, langueActive, t } from '../i18n';
 
 const SAMEDI = '2026-10-24T08:00:00Z';
@@ -20,6 +20,8 @@ describe('langue de l’interface', () => {
     expect(t('garde.ouvertesNuit', { count: 1 })).toBe('1 pharmacy open tonight');
     expect(dateCourte(SAMEDI, 'Africa/Abidjan')).toBe('Sat 24 Oct');
     expect(distanceKm(4700)).toBe('4.7 km');
+    expect(environ(distanceKm(4700), true)).toBe('about 4.7 km');
+    expect(t('commun.positionApproximative')).toBe('Approximate location. Call for directions.');
   });
 
   it('garde les formats français en français', () => {

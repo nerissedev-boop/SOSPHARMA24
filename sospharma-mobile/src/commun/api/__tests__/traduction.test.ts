@@ -54,6 +54,16 @@ describe('traduction des réponses de l’API', () => {
     expect(p.assurances[0]).toEqual(expect.objectContaining({ slug: expect.any(String), tiers_payant: expect.any(Boolean) }));
   });
 
+  it('position confirmée sur place seulement si l’API le dit ; absente (ancienne API) : approximative', async () => {
+    const [premiere, ...autres] = (proches as { data: Record<string, unknown>[] }).data;
+    const reponse = { ...proches, data: [{ ...premiere, position_confirmee: true }, ...autres] };
+    const { data } = await lire<PharmacieResume[]>(reponse, '/pharmacies/proches?lat=5.355&lng=-3.97');
+    expect(data[0]?.position_confirmee).toBe(true);
+    expect(data[1]?.position_confirmee).toBe(false);
+    const sansPosition = { ...proches, data: [{ ...premiere, position: null, position_confirmee: true }] };
+    expect((await lire<PharmacieResume[]>(sansPosition, '/pharmacies/proches')).data[0]?.position_confirmee).toBe(false);
+  });
+
   it('fiche : services, photo, champs de la fiche', async () => {
     const { data } = await lire<Pharmacie>(fiche, '/pharmacies/ph_test01');
     expect(data).toEqual(expect.objectContaining({ id: 'ph_test01', ville: 'Abidjan', services: expect.any(Array), photo_url: null, note: null }));

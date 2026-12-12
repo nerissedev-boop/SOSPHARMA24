@@ -165,6 +165,7 @@ function versResume(p: PharmacieDemo, depuis: { latitude: number; longitude: num
     commune_id: 'abj-cocody',
     ville: 'Abidjan',
     ...coord,
+    position_confirmee: p.approximative !== true,
     telephone: TELEPHONE_FICTIF,
     whatsapp: p.whatsapp ? TELEPHONE_FICTIF : null,
     h24: p.h24,

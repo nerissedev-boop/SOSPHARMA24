@@ -20,6 +20,7 @@ const pharmacie = {
   whatsapp: null,
   latitude: 5.36,
   longitude: -3.98,
+  position_confirmee: true,
   photo_url: null,
 } as unknown as PharmacieResume;
 
@@ -52,6 +53,11 @@ describe('Aperçu posé sur la carte : la carte « la plus proche », variante c
     expect(screen.getByTestId('apercu-carte-details')).toHaveTextContent('0,9 km · 11 min à pied · Cocody');
     expect(screen.queryByTestId('apercu-carte-repere')).toBeNull();
     expect(screen.queryByTestId('apercu-carte-photo')).toBeNull();
+  });
+
+  it('position approximative : « ≈ » devant la distance et la marche', async () => {
+    await rendreFeuille({ ...pharmacie, position_confirmee: false }).rendu;
+    expect(screen.getByTestId('apercu-carte-details')).toHaveTextContent(/^≈\s0,9 km · ≈\s11 min à pied · Cocody$/);
   });
 
   it('photo de façade validée : petite vignette à gauche, jamais la grande bande', async () => {

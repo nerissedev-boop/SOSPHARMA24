@@ -14,6 +14,7 @@ const base = {
   ton: 'vert' as const,
   distanceM: 400,
   positionAConfirmer: false,
+  positionApproximative: false,
   onPress: jest.fn(),
 };
 
@@ -23,6 +24,12 @@ describe('Ligne de « Mes pharmacies »', () => {
     expect(screen.getByTestId('favori-ph_1-vignette')).toBeTruthy();
     expect(screen.getByText('Pharmacie Gazelle')).toBeTruthy();
     expect(screen.getByText('0,4 km')).toBeTruthy();
+  });
+
+  it('position approximative : « ≈ 0,4 km », « environ » pour le lecteur d’écran', async () => {
+    await rendre(<LigneFavori {...base} positionApproximative />);
+    expect(screen.getByText('≈ 0,4 km')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pharmacie Gazelle, Ouverte jusqu’à 21:00, environ 0,4 km' })).toBeTruthy();
   });
 
   it('sans photo : ni vignette ni devanture dessinée', async () => {

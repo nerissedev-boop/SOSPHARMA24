@@ -19,6 +19,9 @@
     "votreAssurance": "Votre assurance",
     "positionAConfirmer": "Position à confirmer",
     "positionAConfirmerTexte": "Position pas encore relevée : appelez la pharmacie pour connaître le chemin.",
+    "positionApproximative": "Position approximative. Appelez pour connaître le chemin.",
+    "approximatif": "≈ {{valeur}}",
+    "environ": "environ {{valeur}}",
     "yAller": "Y aller",
     "yAllerA11y": "Aller jusqu’à {{nom}}",
     "laPlusProche": "La plus proche"

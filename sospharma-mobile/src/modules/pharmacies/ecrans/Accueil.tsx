@@ -11,6 +11,7 @@ import {
   comparerDistance,
   heure,
   marquerSortieVolontaire,
+  positionApproximative,
   repereEtCommune,
   t,
   telephoneAffiche,
@@ -147,6 +148,7 @@ function Accueil() {
       photoUrl={p.photo_url}
       assurance={p.accepte_mes_assurances === true}
       positionAConfirmer={p.latitude === null}
+      positionApproximative={positionApproximative(p)}
       conseil={nuitHoraire}
       onPress={() => actions.ouvrir(p)}
       onAppeler={p.telephone ? () => actions.appeler(p) : undefined}
@@ -246,6 +248,7 @@ function Accueil() {
                     numero={p.telephone ? telephoneAffiche(p.telephone, pays?.indicatif) : null}
                     restriction={detailGarde(p, fuseau).restriction}
                     positionAConfirmer={p.latitude === null}
+                    positionApproximative={positionApproximative(p)}
                     distanceM={p.distance_m}
                     marcheMin={p.marche_min}
                     onPress={() => actions.ouvrir(p)}
@@ -347,6 +350,7 @@ function Accueil() {
               commune={p.commune}
               assurance={p.accepte_mes_assurances === true}
               positionAConfirmer={p.latitude === null}
+              positionApproximative={positionApproximative(p)}
               distanceM={p.distance_m}
               marcheMin={p.marche_min}
               onPress={() => actions.ouvrir(p)}

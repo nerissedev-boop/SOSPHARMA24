@@ -3,6 +3,7 @@ import { BackHandler, PanResponder, StyleSheet, View, type LayoutChangeEvent } f
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import type { PharmacieResume } from '@/commun/api';
+import { positionApproximative } from '@/commun/lib';
 import type { TonStatut } from '@/commun/regles';
 import { CartePlusProche, useReserveBas } from '@/commun/ui';
 
@@ -131,6 +132,7 @@ export function FeuillePharmacieCarte({
           photoUrl={p.photo_url}
           commune={p.commune}
           positionAConfirmer={p.latitude === null}
+          positionApproximative={positionApproximative(p)}
           onPress={() => onOuvrir(p)}
           onAppeler={p.telephone ? () => onAppeler(p) : undefined}
           onYAller={() => onYAller(p)}

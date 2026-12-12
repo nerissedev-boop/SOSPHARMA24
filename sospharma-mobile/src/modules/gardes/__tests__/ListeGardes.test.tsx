@@ -27,11 +27,12 @@ describe('Écran Pharmacies de garde', () => {
     expect(screen.getByTestId('garde-periode')).toHaveTextContent(/^Tour du sam\. \d+( \p{L}+\.)? au sam\. \d+ \p{L}+\. · liste confirmée le \d+ \p{L}+\.$/u);
     expect(screen.getByTestId('bandeau-garde')).toHaveStyle({ backgroundColor: jetonsJour.bandeauGarde });
     // La même carte que sur l'Accueil : état, nom, distance, repère, puis Appeler et Y aller.
+    // Position de la démo venue d'un import, pas relevée sur place : « ≈ » devant la distance et la marche.
     const carte = within(screen.getByTestId('bloc-garde-plus-proche'));
     expect(carte.getByText('La plus proche')).toBeTruthy();
     expect(carte.getByText('Pharmacie de la Paix')).toBeTruthy();
     expect(carte.getByText('De garde, ouverte toute la nuit')).toBeTruthy();
-    expect(screen.getByTestId('bloc-garde-plus-proche-details')).toHaveTextContent(/^0,7 km · \d+ min à pied$/);
+    expect(screen.getByTestId('bloc-garde-plus-proche-details')).toHaveTextContent(/^≈\s0,7 km · ≈\s\d+ min à pied$/);
     expect(screen.getByTestId('bloc-garde-plus-proche-repere')).toHaveTextContent(/Cocody$/);
     // Le conseil, en texte simple, juste au-dessus d'Appeler ; puis la liste, avec les numéros.
     expect(carte.getByText('La nuit, appelez avant de vous déplacer.')).toBeTruthy();
@@ -48,7 +49,7 @@ describe('Écran Pharmacies de garde', () => {
     expect(ouvrirLien).toHaveBeenCalledWith('tel:+2250123456789');
     await fireEvent.press(screen.getByRole('button', { name: 'Aller jusqu’à Pharmacie de la Paix' }));
     expect(mockRouteur.push).toHaveBeenCalledWith({ pathname: '/pharmacie/[id]/itineraire', params: { id: 'ph_0142' } });
-    await fireEvent.press(screen.getByRole('button', { name: /^La plus proche : Pharmacie de la Paix, De garde, ouverte toute la nuit, 0,7 km/ }));
+    await fireEvent.press(screen.getByRole('button', { name: /^La plus proche : Pharmacie de la Paix, De garde, ouverte toute la nuit, environ 0,7 km, environ \d+ min à pied/ }));
     expect(mockRouteur.push).toHaveBeenCalledWith({ pathname: '/pharmacie/[id]', params: { id: 'ph_0142' } });
     ouvrirLien.mockRestore();
   });
@@ -67,7 +68,7 @@ describe('Écran Pharmacies de garde', () => {
     expect(screen.getByText('Pharmacie des Oliviers')).toBeTruthy();
     expect(screen.queryByText('Pharmacie des Nations')).toBeNull();
     // Le lecteur d'écran entend le résultat : nombre, plus proche et distance.
-    expect(annonce).toHaveBeenCalledWith(expect.stringMatching(/^\d+ pharmacies? de garde\. La plus proche\s: Pharmacie de la Paix, 0,7 km\.$/), { queue: true });
+    expect(annonce).toHaveBeenCalledWith(expect.stringMatching(/^\d+ pharmacies? de garde\. La plus proche\s: Pharmacie de la Paix, environ 0,7 km\.$/), { queue: true });
     remonter.mockRestore();
     annonce.mockRestore();
   });

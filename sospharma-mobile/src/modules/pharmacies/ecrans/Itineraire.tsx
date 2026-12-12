@@ -5,13 +5,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   alerte,
+  approximatif,
   commencerVisite,
   positionDe,
   distanceKm,
   distanceMetres,
+  environ,
   estimerTrajet,
   marquerSortieVersAutreApp,
   ouvrirNavigation,
+  positionApproximative,
   signalerErreur,
   t,
   type AppNavigation,
@@ -99,6 +102,8 @@ function Itineraire() {
         ? estimerTrajet(distance, m)
         : null;
   const choisi = estimation(mode);
+  // Position venue d'OSM ou d'un import : toutes les estimations visent un point incertain.
+  const approx = positionApproximative(fiche);
   const milieu = point
     ? { latitude: (point.latitude + destination.latitude) / 2, longitude: (point.longitude + destination.longitude) / 2 }
     : destination;
@@ -171,10 +176,10 @@ function Itineraire() {
           <Repere id="duree" coordonnees={milieu}>
             <View style={[styles.etiquetteDuree, { backgroundColor: c.etiquetteSelection }]}>
               <Texte variante="petitFort" couleur={c.etiquetteSelectionTexte} style={styles.gras}>
-                {t('commun.min', { valeur: choisi.minutes })}
+                {approximatif(t('commun.min', { valeur: choisi.minutes }), approx)}
               </Texte>
               <Texte variante="petit" couleur={c.etiquetteSelectionTexte} style={styles.opaque}>
-                {distanceKm(choisi.distanceM)}
+                {distanceKm(choisi.distanceM, approx)}
               </Texte>
             </View>
           </Repere>
@@ -201,6 +206,11 @@ function Itineraire() {
             <Texte variante="petitFort" couleur={fiche.statut === 'garde' ? c.rougeTexteFort : fiche.statut === 'ouverte' ? c.vertTexte : c.texteTertiaire}>
               {libelleStatut(fiche)}
             </Texte>
+            {approx ? (
+              <Texte variante="petit" couleur={c.ocreTexte} testID="itineraire-position-approximative">
+                {t('commun.positionApproximative')}
+              </Texte>
+            ) : null}
           </View>
           <BoutonIcone accessibilityLabel={t('itineraire.appelerPharmacie')} rond fond={c.pastilleAction} onPress={() => actions.appeler(fiche)}>
             <HiPhone size={20} color={c.pastilleActionIcone} />
@@ -217,7 +227,7 @@ function Itineraire() {
                 onPress={() => setMode(m)}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: actif }}
-                accessibilityLabel={e ? t('itineraire.estimation', { mode: libelle, minutes: e.minutes, distance: distanceKm(e.distanceM) }) : libelle}
+                accessibilityLabel={e ? t('itineraire.estimation', { mode: libelle, minutes: e.minutes, distance: environ(distanceKm(e.distanceM), approx) }) : libelle}
                 style={[styles.mode, { backgroundColor: actif ? c.vertClair : c.surface }]}
               >
                 {icone(m, actif)}
@@ -227,10 +237,10 @@ function Itineraire() {
                 {e ? (
                   <>
                     <Texte variante="distanceGrande" couleur={actif ? c.vertTexte : c.texte}>
-                      {t('commun.min', { valeur: e.minutes })}
+                      {approximatif(t('commun.min', { valeur: e.minutes }), approx)}
                     </Texte>
                     <Texte variante="libelle" couleur={c.texteSecondaire}>
-                      {distanceKm(e.distanceM)}
+                      {distanceKm(e.distanceM, approx)}
                     </Texte>
                   </>
                 ) : null}

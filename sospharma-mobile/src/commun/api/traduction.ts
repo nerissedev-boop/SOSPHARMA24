@@ -44,6 +44,8 @@ export type PharmacieApi = {
   telephone: string | null;
   whatsapp: string | null;
   position: Point | null;
+  /** Absent avant le déploiement du 12 déc. 2026 : la position est alors tenue pour approximative. */
+  position_confirmee?: boolean;
   h24: boolean;
   statut: StatutPharmacie;
   prochaine_ouverture: string | null;
@@ -101,6 +103,7 @@ export function depuisPharmacieApi(p: PharmacieApi): Pharmacie {
     ville: p.ville?.nom ?? '',
     latitude: p.position?.lat ?? null,
     longitude: p.position?.lng ?? null,
+    position_confirmee: p.position !== null && p.position_confirmee === true,
     telephone: p.telephone,
     whatsapp: p.whatsapp,
     h24: p.h24,

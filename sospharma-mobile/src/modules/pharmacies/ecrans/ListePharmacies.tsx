@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View, type ListRenderItem } from 'react-native';
 
 import type { PharmacieResume } from '@/commun/api';
-import { normaliserRecherche, t, useEnLigne, usePreferences } from '@/commun/lib';
+import { normaliserRecherche, positionApproximative, t, useEnLigne, usePreferences } from '@/commun/lib';
 import { espacements, ombres, useTheme } from '@/commun/theme';
 import {
   avecErrorBoundary,
@@ -143,6 +143,7 @@ function ListePharmacies() {
       commune={p.commune}
       assurance={p.accepte_mes_assurances === true}
       positionAConfirmer={p.latitude === null}
+      positionApproximative={positionApproximative(p)}
       distanceM={p.distance_m}
       marcheMin={p.marche_min}
       onPress={() => actions.ouvrir(p)}

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { distanceKm, t } from '@/commun/lib';
+import { distanceKm, environ, t } from '@/commun/lib';
 import { useTheme } from '@/commun/theme';
 import { DUREES, IconeChevronBas, Texte } from '@/commun/ui';
 
@@ -26,7 +26,7 @@ export function EnTeteGroupe({ groupe, ouvert, onPress }: Props) {
   const detail =
     groupe.plusProcheM === null
       ? nombre
-      : t('garde.groupeDetail', { count: groupe.pharmacies.length, distance: distanceKm(groupe.plusProcheM) });
+      : t('garde.groupeDetail', { count: groupe.pharmacies.length, distance: environ(distanceKm(groupe.plusProcheM), groupe.plusProcheApproximative) });
   const rotation = useSharedValue(ouvert ? 1 : 0);
   useEffect(() => {
     rotation.set(withTiming(ouvert ? 1 : 0, { duration: DUREES.glissement, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System }));
@@ -49,7 +49,7 @@ export function EnTeteGroupe({ groupe, ouvert, onPress }: Props) {
       </Texte>
       {groupe.plusProcheM !== null ? (
         <Texte variante="petitFort" style={styles.chiffres}>
-          {distanceKm(groupe.plusProcheM)}
+          {distanceKm(groupe.plusProcheM, groupe.plusProcheApproximative)}
         </Texte>
       ) : null}
       <Animated.View style={styleChevron}>

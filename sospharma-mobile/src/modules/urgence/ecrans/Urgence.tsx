@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { comparerDistance, repereEtCommune, t } from '@/commun/lib';
+import { comparerDistance, positionApproximative, repereEtCommune, t } from '@/commun/lib';
 import { libelleStatut, tonAffiche } from '@/commun/regles';
 import { CIBLE_TACTILE, espacements, rayons, useTheme } from '@/commun/theme';
 import { avecErrorBoundary, Bouton, CartePlusProche, Ecran, IconeLune, Texte, useNavigationOnglets } from '@/commun/ui';
@@ -58,6 +58,7 @@ function Urgence() {
             marcheMin={plusProche.marche_min}
             repere={repereEtCommune(plusProche)}
             positionAConfirmer={plusProche.latitude === null}
+            positionApproximative={positionApproximative(plusProche)}
             conseil={nuitHoraire}
             onPress={() => actions.ouvrir(plusProche)}
             onAppeler={plusProche.telephone ? () => actions.appeler(plusProche) : undefined}

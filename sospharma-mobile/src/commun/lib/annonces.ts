@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 
-import { distanceKm } from './format';
+import { distanceKm, environ } from './format';
+import { positionApproximative } from './geo';
 import { t } from './i18n';
 import { useEnLigne } from './reseau';
 
@@ -58,12 +59,13 @@ export type FamilleResultat = 'toutes' | 'ouvertes' | 'garde';
 
 /**
  * Résultat d'un filtre, pour le lecteur d'écran : « 5 pharmacies de garde. La plus proche :
- * Pharmacie de la Paix, 0,8 km. » Une distance plutôt qu'un adjectif, comme à l'écran.
+ * Pharmacie de la Paix, 0,8 km. » Une distance plutôt qu'un adjectif, comme à l'écran ;
+ * « environ 0,8 km » quand la position n'a pas été relevée sur place.
  */
 export function texteResultatFiltre(
   famille: FamilleResultat,
   nombre: number,
-  plusProche: { nom: string; distance_m: number | null } | undefined,
+  plusProche: { nom: string; distance_m: number | null; latitude: number | null; position_confirmee: boolean } | undefined,
 ): string {
   if (nombre === 0) return t('annonces.aucune');
   const cle = famille === 'garde' ? 'annonces.gardes' : famille === 'ouvertes' ? 'annonces.ouvertes' : 'annonces.pharmacies';
@@ -72,6 +74,6 @@ export function texteResultatFiltre(
   const proche =
     plusProche.distance_m === null
       ? t('annonces.plusProcheSansPosition', { nom: plusProche.nom })
-      : t('annonces.plusProche', { nom: plusProche.nom, distance: distanceKm(plusProche.distance_m) });
+      : t('annonces.plusProche', { nom: plusProche.nom, distance: environ(distanceKm(plusProche.distance_m), positionApproximative(plusProche)) });
   return `${total} ${proche}`;
 }

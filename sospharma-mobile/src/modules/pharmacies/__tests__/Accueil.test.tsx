@@ -46,7 +46,7 @@ describe('Accueil', () => {
       expect(screen.getAllByTestId(/^ligne-ph_[a-z0-9]+$/)).toHaveLength(lignesAvant);
       expect(annonce).not.toHaveBeenCalled();
       await waitFor(() =>
-        expect(annonce).toHaveBeenCalledWith(expect.stringMatching(/^\d+ pharmacies? de garde\.( La plus proche\s: .+, \d+,\d km\.)?$/), { queue: true }),
+        expect(annonce).toHaveBeenCalledWith(expect.stringMatching(/^\d+ pharmacies? de garde\.( La plus proche\s: .+, (environ )?\d+,\d km\.)?$/), { queue: true }),
       );
       expect(annonce).toHaveBeenCalledTimes(1);
     } finally {

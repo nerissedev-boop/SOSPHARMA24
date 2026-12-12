@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { PharmacieResume } from '@/commun/api';
-import { distanceKm, distanceNombre, positionDe, t, useEnLigne, usePreferences } from '@/commun/lib';
+import { approximatif, distanceKm, distanceNombre, environ, positionApproximative, positionDe, t, useEnLigne, usePreferences } from '@/commun/lib';
 import { estInactive } from '@/commun/regles';
 import { CIBLE_TACTILE, espacements, ombres, rayons, useTheme } from '@/commun/theme';
 import {
@@ -235,6 +235,7 @@ function Carte() {
         ton={tonStatut(p)}
         commune={p.commune}
         positionAConfirmer={p.latitude === null}
+        positionApproximative={positionApproximative(p)}
         distanceM={p.distance_m}
         marcheMin={p.marche_min}
         onPress={() => actions.ouvrir(p)}
@@ -294,14 +295,15 @@ function Carte() {
             ))
           : points.map((p) => {
               const choisi = p.id === choisie?.id;
-              const libelle = t('carte.marqueur', { nom: p.nom, statut: libelleStatut(p), distance: distanceKm(p.distance_m) });
+              const approx = positionApproximative(p);
+              const libelle = t('carte.marqueur', { nom: p.nom, statut: libelleStatut(p), distance: environ(distanceKm(p.distance_m), approx) });
               return (
                 <Repere key={p.id} id={p.id} coordonnees={p} ancre="left" onPress={() => choisir(p)}>
                   <View accessible accessibilityRole="button" accessibilityLabel={choisi ? t('carte.selectionnee', { libelle }) : libelle}>
                     <MarqueurPharmacie
                       statut={p.statut}
                       selectionne={choisi}
-                      etiquette={p.distance_m === null ? '' : choisi ? distanceKm(p.distance_m) : distanceNombre(p.distance_m)}
+                      etiquette={p.distance_m === null ? '' : approximatif(choisi ? distanceKm(p.distance_m) : distanceNombre(p.distance_m), approx)}
                     />
                   </View>
                 </Repere>

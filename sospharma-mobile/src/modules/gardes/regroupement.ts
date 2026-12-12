@@ -1,4 +1,5 @@
 import type { PharmacieResume } from '@/commun/api';
+import { positionApproximative } from '@/commun/lib';
 
 /** Nombre de pharmacies montrées d'office : la nuit, personne ne va à la 40e. */
 export const LIMITE_PREMIERES = 10;
@@ -9,6 +10,8 @@ export type GroupeCommune = {
   pharmacies: PharmacieResume[];
   /** Distance de la plus proche du groupe, null sans position. */
   plusProcheM: number | null;
+  /** Position de cette plus proche pas relevée sur place : « ≈ 1,2 km ». */
+  plusProcheApproximative: boolean;
 };
 
 /** Clé du groupe : la commune, sinon son nom (fiche sans commune rattachée). */
@@ -29,9 +32,13 @@ export function regrouperParCommune(liste: PharmacieResume[], communeCourante: s
       nom: p.commune || '',
       pharmacies: [],
       plusProcheM: null,
+      plusProcheApproximative: false,
     };
     groupe.pharmacies.push(p);
-    if (p.distance_m !== null && (groupe.plusProcheM === null || p.distance_m < groupe.plusProcheM)) groupe.plusProcheM = p.distance_m;
+    if (p.distance_m !== null && (groupe.plusProcheM === null || p.distance_m < groupe.plusProcheM)) {
+      groupe.plusProcheM = p.distance_m;
+      groupe.plusProcheApproximative = positionApproximative(p);
+    }
     groupes.set(cle, groupe);
   }
   const rang = (g: GroupeCommune) => (g.cle !== '' && g.cle === communeCourante ? 0 : g.nom === '' ? 2 : 1);

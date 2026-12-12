@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type 
 import Animated, { Easing, FadeIn, FadeOut, LayoutAnimationConfig, ReduceMotion } from 'react-native-reanimated';
 
 import type { StatutPharmacie } from '../api/schema';
-import { distanceKm } from '../lib/format';
+import { approximatif, distanceKm, environ } from '../lib/format';
 import { t } from '../lib/i18n';
 import type { TonStatut } from '../regles/libelles';
 import { hauteurs } from '../theme/espacements';
@@ -118,6 +118,8 @@ type Props = {
   assurance?: boolean;
   /** Pas de position GPS : badge à la place de la distance, et pas de « Y aller ». */
   positionAConfirmer?: boolean;
+  /** Position pas relevée sur place : « ≈ 0,7 km · ≈ 9 min à pied », « environ » au lecteur d'écran. */
+  positionApproximative?: boolean;
   conseil?: boolean;
   /** Toute la partie haute ouvre la fiche ; les boutons, eux, agissent. */
   onPress?: () => void;
@@ -153,6 +155,7 @@ export function CartePlusProche({
   plusProche = true,
   assurance = false,
   positionAConfirmer = false,
+  positionApproximative = false,
   conseil = false,
   onPress,
   onAppeler,
@@ -165,15 +168,17 @@ export function CartePlusProche({
   const [appuyee, setAppuyee] = useState(false);
   const photo = compacte ? null : photoUrl || null;
   const repereVisible = compacte ? null : repere || null;
-  const distance = positionAConfirmer ? null : distanceKm(distanceM) || null;
-  const marche = distance && marcheMin !== null ? t('garde.aPied', { minutes: marcheMin }) : null;
-  const suite = [marche, repereVisible ? null : commune || null].filter(Boolean).join(' · ');
+  const distance = positionAConfirmer ? '' : distanceKm(distanceM);
+  const marche = distance && marcheMin !== null ? t('garde.aPied', { minutes: marcheMin }) : '';
+  const communeSeule = repereVisible ? null : commune || null;
+  const suite = [approximatif(marche, positionApproximative), communeSeule].filter(Boolean).join(' · ');
+  const suiteLue = [environ(marche, positionApproximative), communeSeule].filter(Boolean).join(' · ');
   const description = [
     plusProche ? `${t('commun.laPlusProche')} : ${nom}` : nom,
     libelleStatut,
     assurance ? t('commun.votreAssurance') : null,
-    positionAConfirmer ? t('commun.positionAConfirmer') : distance,
-    suite || null,
+    positionAConfirmer ? t('commun.positionAConfirmer') : environ(distance, positionApproximative),
+    suiteLue || null,
     repereVisible,
   ]
     .filter(Boolean)
@@ -199,7 +204,7 @@ export function CartePlusProche({
         <Texte variante="texte" couleur={c.texteSecondaire} testID={testID ? `${testID}-details` : undefined}>
           {distance ? (
             <Texte variante="distanceGrande" style={styles.chiffres}>
-              {distance}
+              {approximatif(distance, positionApproximative)}
             </Texte>
           ) : null}
           {distance && suite ? ' · ' : null}

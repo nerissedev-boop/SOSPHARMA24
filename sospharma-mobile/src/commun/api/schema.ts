@@ -114,6 +114,11 @@ export type PharmacieResume = {
   /** null : position à confirmer (pharmacie de garde pas encore relevée) : ni distance, ni carte, ni itinéraire. */
   latitude: number | null;
   longitude: number | null;
+  /**
+   * Position relevée sur place (relevé d'agent validé, ou attestée au back-office). Faux pour une
+   * position venue d'OSM, d'un import ou d'une saisie : la distance s'écrit alors « ≈ 1,2 km ».
+   */
+  position_confirmee: boolean;
   telephone: string | null;
   whatsapp: string | null;
   h24: boolean;

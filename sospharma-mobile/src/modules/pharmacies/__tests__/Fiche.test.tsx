@@ -1,10 +1,11 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
-import { Share } from 'react-native';
+import { Share, StyleSheet } from 'react-native';
 
 import { appeler, reinitialiserDemoAgent, type Pharmacie } from '@/commun/api';
 import { usePreferences, useSession, useVisite } from '@/commun/lib';
 import { creerClientTest, rendre } from '@/commun/lib/tests/rendu';
+import { jetonsJour } from '@/commun/theme';
 
 import { clesPharmacies } from '../api';
 import Fiche from '../ecrans/Fiche';
@@ -99,6 +100,25 @@ describe('Fiche pharmacie', () => {
     await fireEvent(photo, 'error', { nativeEvent: { error: 'introuvable' } });
     expect(screen.getByTestId('fiche-facade')).toBeTruthy();
     expect(screen.queryByTestId('fiche-photo')).toBeNull();
+  });
+
+  it('position approximative (démo : Pharmacie de la Paix) : « ≈ » devant la distance, ligne ocre, « Y aller » gardé', async () => {
+    mockParams = { id: 'ph_0142' };
+    await rendre(<Fiche />);
+    const ligne = await screen.findByTestId('fiche-position-approximative');
+    expect(ligne).toHaveTextContent('Position approximative. Appelez pour connaître le chemin.');
+    expect(StyleSheet.flatten(ligne.props.style).color).toBe(jetonsJour.ocreTexte);
+    expect(screen.getByText(/^≈\s0,7 km$/)).toBeTruthy();
+    expect(screen.getByLabelText(/^environ 0,7 km, environ \d+ min à pied, Cocody$/)).toBeTruthy();
+    expect(screen.queryByTestId('fiche-position-a-confirmer')).toBeNull();
+    expect(screen.getByTestId('bouton-y-aller')).toBeTruthy();
+  });
+
+  it('position relevée sur place (démo : Pharmacie du Centre) : distance sans « ≈ », pas de ligne ocre', async () => {
+    mockParams = { id: 'ph_0101' };
+    await rendre(<Fiche />);
+    expect(await screen.findByText('0,4 km')).toBeTruthy();
+    expect(screen.queryByTestId('fiche-position-approximative')).toBeNull();
   });
 
   it('position à confirmer : badge et conseil d’appeler, pas de « Y aller »', async () => {

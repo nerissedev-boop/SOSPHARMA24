@@ -174,6 +174,8 @@ export type PharmacieDemo = {
   assurances: { slug: string; tp?: boolean }[];
   note: { moyenne: number; nombre: number } | null;
   whatsapp: boolean;
+  /** Position venue d'OSM ou d'un import, pas encore relevée sur place : « ≈ 0,7 km ». */
+  approximative?: boolean;
 };
 
 export const PHARMACIES: PharmacieDemo[] = [
@@ -213,6 +215,7 @@ export const PHARMACIES: PharmacieDemo[] = [
     assurances: [{ slug: 'mugef-ci', tp: true }, { slug: 'cmu' }],
     note: null,
     whatsapp: true,
+    approximative: true,
   },
   {
     id: 'ph_0155',
@@ -227,6 +230,7 @@ export const PHARMACIES: PharmacieDemo[] = [
     assurances: [{ slug: 'prive-a' }, { slug: 'prive-b' }],
     note: null,
     whatsapp: false,
+    approximative: true,
   },
   {
     id: 'ph_0163',
@@ -297,6 +301,7 @@ export const PHARMACIES: PharmacieDemo[] = [
     assurances: [{ slug: 'mugef-ci', tp: true }],
     note: null,
     whatsapp: true,
+    approximative: true,
   },
   {
     id: 'ph_0201',
@@ -325,6 +330,7 @@ export const PHARMACIES: PharmacieDemo[] = [
     assurances: [{ slug: 'prive-a' }, { slug: 'prive-b' }],
     note: null,
     whatsapp: false,
+    approximative: true,
   },
   {
     id: 'ph_0215',
@@ -353,6 +359,7 @@ export const PHARMACIES: PharmacieDemo[] = [
     assurances: [{ slug: 'mugef-ci', tp: true }, { slug: 'prive-a' }, { slug: 'prive-b' }],
     note: null,
     whatsapp: true,
+    approximative: true,
   },
 ];
 

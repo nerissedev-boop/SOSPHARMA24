@@ -19,6 +19,9 @@
     "votreAssurance": "Your insurance",
     "positionAConfirmer": "Location to be confirmed",
     "positionAConfirmerTexte": "Location not checked yet: call the pharmacy to ask for directions.",
+    "positionApproximative": "Approximate location. Call for directions.",
+    "approximatif": "≈ {{valeur}}",
+    "environ": "about {{valeur}}",
     "yAller": "Go there",
     "yAllerA11y": "Go to {{nom}}",
     "laPlusProche": "Nearest"

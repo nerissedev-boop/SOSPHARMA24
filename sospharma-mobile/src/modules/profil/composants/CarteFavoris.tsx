@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { Fragment, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { appeler, commencerVisite, t } from '@/commun/lib';
+import { appeler, commencerVisite, positionApproximative, t } from '@/commun/lib';
 import { libelleStatut, tonAffiche } from '@/commun/regles';
 import { CIBLE_TACTILE, rayons, useMaintenant, useTheme } from '@/commun/theme';
 import { Squelette, Texte, ZoneSquelette } from '@/commun/ui';
@@ -45,6 +45,7 @@ export function CarteFavoris({ style }: { style?: StyleProp<ViewStyle> }) {
           distanceM={p.distance_m}
           photoUrl={p.photo_url}
           positionAConfirmer={p.latitude === null}
+          positionApproximative={positionApproximative(p)}
           onPress={() => router.push({ pathname: '/pharmacie/[id]', params: { id: p.id } })}
           onAppeler={p.telephone ? appelerFavori(p.id, p.nom, p.telephone) : undefined}
         />

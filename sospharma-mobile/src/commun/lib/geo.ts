@@ -35,6 +35,15 @@ export function positionDe(p: { latitude: number | null; longitude: number | nul
   return p.latitude !== null && p.longitude !== null ? { latitude: p.latitude, longitude: p.longitude } : null;
 }
 
+/**
+ * Position connue mais pas relevée sur place (OSM, import de l'Ordre, saisie au back-office) :
+ * la distance à vol d'oiseau n'est qu'un ordre de grandeur, écrite « ≈ 1,2 km ».
+ * Sans position du tout, c'est « Position à confirmer », pas une approximation.
+ */
+export function positionApproximative(p: { latitude: number | null; position_confirmee: boolean }): boolean {
+  return p.latitude !== null && !p.position_confirmee;
+}
+
 /** Tri par distance croissante ; sans distance (position à confirmer), après les autres. */
 export function comparerDistance(a: { distance_m: number | null }, b: { distance_m: number | null }): number {
   if (a.distance_m === null || b.distance_m === null) return (a.distance_m === null ? 1 : 0) - (b.distance_m === null ? 1 : 0);

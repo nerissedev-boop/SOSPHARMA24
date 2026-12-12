@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { StatutPharmacie } from '@/commun/api';
-import { distanceKm, t } from '@/commun/lib';
+import { distanceKm, environ, t } from '@/commun/lib';
 import type { TonStatut } from '@/commun/regles';
 import { CIBLE_TACTILE, rayons, useTheme } from '@/commun/theme';
 import { BadgePosition, HiPhone, PhotoFondu, RepereStatut, Texte } from '@/commun/ui';
@@ -21,6 +21,8 @@ type Props = {
   photoUrl?: string | null;
   /** Pas de position GPS : ni distance, badge « Position à confirmer ». */
   positionAConfirmer: boolean;
+  /** Position pas relevée sur place : « ≈ 0,4 km ». */
+  positionApproximative: boolean;
   onPress: () => void;
   /** Bouton rond d'appel ; absent sans numéro. */
   onAppeler?: () => void;
@@ -31,10 +33,11 @@ type Props = {
  * Ligne de « Mes pharmacies » (refonte v2) : posée dans le groupe à plat, sans flèche.
  * La vignette de façade quand la photo est validée, le nom, l'état, la distance, puis le bouton d'appel.
  */
-export function LigneFavori({ nom, statut, libelleStatut, ton, distanceM, photoUrl, positionAConfirmer, onPress, onAppeler, testID }: Props) {
+export function LigneFavori({ nom, statut, libelleStatut, ton, distanceM, photoUrl, positionAConfirmer, positionApproximative, onPress, onAppeler, testID }: Props) {
   const { couleurs: c } = useTheme();
-  const distance = positionAConfirmer ? null : distanceKm(distanceM) || null;
-  const description = [nom, libelleStatut, positionAConfirmer ? t('commun.positionAConfirmer') : distance].filter(Boolean).join(', ');
+  const distance = positionAConfirmer ? null : distanceKm(distanceM, positionApproximative) || null;
+  const distanceLue = positionAConfirmer ? t('commun.positionAConfirmer') : environ(distanceKm(distanceM), positionApproximative);
+  const description = [nom, libelleStatut, distanceLue].filter(Boolean).join(', ');
   return (
     <View style={styles.ligne} testID={testID}>
       <Pressable

@@ -13,10 +13,20 @@ export function distanceNombre(metres: number): string {
   return km >= 10 ? entier().format(km) : unDecimale().format(km);
 }
 
-/** 440 -> "0,4 km" */
-export function distanceKm(metres: number | null | undefined): string {
+/** 440 -> "0,4 km" ; vers une position approximative : "≈ 0,4 km". */
+export function distanceKm(metres: number | null | undefined, approximative = false): string {
   if (metres === null || metres === undefined) return '';
-  return `${distanceNombre(metres)} km`;
+  return approximatif(`${distanceNombre(metres)} km`, approximative);
+}
+
+/** Distance ou durée calculée vers une position approximative : « ≈ 1,2 km », « ≈ 12 min ». */
+export function approximatif(texte: string, approximative: boolean): string {
+  return approximative && texte ? t('commun.approximatif', { valeur: texte }) : texte;
+}
+
+/** Même chose pour le lecteur d'écran, qui lirait mal le signe ≈ : « environ 1,2 km ». */
+export function environ(texte: string, approximative: boolean): string {
+  return approximative && texte ? t('commun.environ', { valeur: texte }) : texte;
 }
 
 /** Distance arrondie au kilomètre (listes de communes) : 4200 -> "4 km". */
