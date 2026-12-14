@@ -6,7 +6,7 @@ import { Download, FileUp, LucideAngularModule } from 'lucide-angular';
 import { firstValueFrom } from 'rxjs';
 import { ApiService, ErreurApi, messageErreur } from '../../noyau/api.service';
 import { TerritoireService } from '../../noyau/territoire.service';
-import { BilanListeGardeTableur } from '../../noyau/types';
+import { BilanListeGardeTableur, TourListeGarde } from '../../noyau/types';
 import {
   ACTIONS_IMPORT,
   ApercuImport,
@@ -35,6 +35,9 @@ const FILTRES: { cle: FiltreApercu; texte: string }[] = [
 
 /** Lignes mises de garde : toutes peuvent être retirées du tour. */
 const DE_GARDE = ['creer', 'mettre_a_jour', 'inchangee'];
+
+/** Choix « Plusieurs villes » : la ville n'est pas envoyée, l'API la lit dans la colonne commune de chaque ligne. */
+export const PLUSIEURS_VILLES = 'plusieurs';
 
 function jourIso(d: Date): string {
   const deux = (n: number) => String(n).padStart(2, '0');
@@ -88,12 +91,17 @@ function memes(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
             [attr.aria-describedby]="erreursChamps()['ville'] ? 'erreur-ville' : null"
           >
             <option value="" disabled>Choisir…</option>
+            <option [value]="plusieurs">Plusieurs villes (colonne commune)</option>
             @for (v of territoire.villes(); track v.id) {
               <option [value]="v.id">{{ v.nom }}</option>
             }
           </select>
           @if (erreursChamps()['ville']; as e) {
             <p id="erreur-ville" class="mt-1 text-xs text-alerte-texte">{{ e }}</p>
+          } @else if (ville === plusieurs) {
+            <p class="mt-1 text-xs text-texte-2">
+              Liste de l’intérieur&nbsp;: la colonne commune donne la ville de chaque pharmacie.
+            </p>
           }
         </div>
         <div>
@@ -194,14 +202,28 @@ function memes(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
           <h2>
             {{ b.simulation ? 'Simulation : rien n’est encore enregistré' : 'Brouillon importé' }}
           </h2>
-          <p
-            class="mt-1 text-sm"
-            [class.text-ocre]="b.tour.etat === 'deja_publie'"
-            [class.font-medium]="b.tour.etat === 'deja_publie'"
-            aria-live="polite"
-          >
-            {{ phraseTour() }}
-          </p>
+          @if (b.tours.length > 1) {
+            <p class="mt-1 text-sm" aria-live="polite">{{ phrasePeriode() }}</p>
+            <ul class="mt-1 text-sm tabular-nums">
+              @for (t of b.tours; track t.ville) {
+                <li
+                  [class.text-ocre]="t.etat === 'deja_publie'"
+                  [class.font-medium]="t.etat === 'deja_publie'"
+                >
+                  {{ phraseVille(t) }}
+                </li>
+              }
+            </ul>
+          } @else {
+            <p
+              class="mt-1 text-sm"
+              [class.text-ocre]="b.tours[0]?.etat === 'deja_publie'"
+              [class.font-medium]="b.tours[0]?.etat === 'deja_publie'"
+              aria-live="polite"
+            >
+              {{ phraseTour() }}
+            </p>
+          }
           <p class="mt-1 text-sm tabular-nums">
             <span class="text-marque-fonce"
               >{{ b.creees }}
@@ -253,20 +275,37 @@ function memes(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
               >
             }
           </div>
-        } @else if (b.tour.tour) {
+        } @else if (b.tours.length === 1 && b.tours[0].tour) {
+          @let t = b.tours[0];
           <div class="mt-4 flex flex-wrap items-center gap-3 border-t border-filet pt-4">
-            <a [routerLink]="['/gardes', b.tour.tour]" class="bouton-principal">
+            <a [routerLink]="['/gardes', t.tour]" class="bouton-principal">
               {{
-                b.tour.etat === 'deja_publie'
-                  ? 'Ouvrir le tour publié'
-                  : 'Contrôler et publier le tour'
+                t.etat === 'deja_publie' ? 'Ouvrir le tour publié' : 'Contrôler et publier le tour'
               }}
             </a>
-            @if (b.tour.etat !== 'deja_publie') {
+            @if (t.etat !== 'deja_publie') {
               <span class="text-sm text-texte-2"
                 >Rien n’est visible dans l’app avant la publication.</span
               >
             }
+          </div>
+        } @else if (b.tours.length > 1) {
+          <div class="mt-4 border-t border-filet pt-4">
+            <p class="text-sm text-texte-2">
+              Rien n’est visible dans l’app avant la publication. Contrôlez et publiez le tour de
+              chaque ville&nbsp;:
+            </p>
+            <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              @for (t of b.tours; track t.ville) {
+                @if (t.tour) {
+                  <li>
+                    <a [routerLink]="['/gardes', t.tour]" class="text-marque hover:underline">
+                      {{ t.ville }}{{ t.etat === 'deja_publie' ? ' (déjà publié)' : '' }}
+                    </a>
+                  </li>
+                }
+              }
+            </ul>
           </div>
         }
       </div>
@@ -295,6 +334,7 @@ export class ImportListeTableur implements OnInit {
   protected readonly actions = ACTIONS;
   protected readonly filtres = FILTRES;
   protected readonly deGarde = DE_GARDE;
+  protected readonly plusieurs = PLUSIEURS_VILLES;
   protected readonly telechargerModele = telechargerModele;
   protected readonly FileUp = FileUp;
   protected readonly Download = Download;
@@ -302,10 +342,11 @@ export class ImportListeTableur implements OnInit {
   protected readonly phraseTour = computed(() => {
     const b = this.bilan();
     if (!b) return '';
-    const t = b.tour;
+    const t = b.tours[0];
+    if (!t) return 'Aucune pharmacie retenue : aucun brouillon ne sera créé.';
     if (t.etat === 'deja_publie')
-      return 'Le tour de cette période est déjà publié : il ne sera pas modifié.';
-    const periode = `du ${this.date(t.debut)} au ${this.date(t.fin)} : ${pluriel(t.gardes, 'pharmacie', 'pharmacies')} de garde.`;
+      return 'Le tour de cette période est déjà publié : il ne sera pas modifié.';
+    const periode = `du ${this.date(t.debut)} au ${this.date(t.fin)} : ${pluriel(t.gardes, 'pharmacie', 'pharmacies')} de garde.`;
     if (t.etat === 'remplace')
       return b.simulation
         ? `Brouillon actuel à remplacer pour ${t.ville}, ${periode}`
@@ -314,6 +355,27 @@ export class ImportListeTableur implements OnInit {
       ? `Brouillon à créer pour ${t.ville}, ${periode}`
       : `Brouillon créé pour ${t.ville}, ${periode}`;
   });
+
+  /** Plusieurs villes : la période (la même pour toutes) en tête, puis une ligne par ville. */
+  protected readonly phrasePeriode = computed(() => {
+    const b = this.bilan();
+    const t = b?.tours[0];
+    if (!b || !t) return '';
+    const villes = pluriel(b.tours.length, 'ville', 'villes');
+    return `${b.simulation ? 'Brouillons à créer ou remplacer' : 'Brouillons importés'} du ${this.date(t.debut)} au ${this.date(t.fin)}, ${villes} :`;
+  });
+
+  protected phraseVille(t: TourListeGarde): string {
+    const gardes = pluriel(t.gardes, 'pharmacie', 'pharmacies');
+    switch (t.etat) {
+      case 'deja_publie':
+        return `${t.ville} : tour déjà publié, non modifié.`;
+      case 'remplace':
+        return `${t.ville} : ${gardes}, ${this.bilan()?.simulation ? 'remplace' : 'a remplacé'} le brouillon actuel.`;
+      default:
+        return `${t.ville} : ${gardes}.`;
+    }
+  }
 
   ngOnInit(): void {
     void this.territoire.charger().then(() => {
@@ -366,7 +428,7 @@ export class ImportListeTableur implements OnInit {
 
     const formulaire = new FormData();
     formulaire.append('fichier', fichier);
-    formulaire.append('ville', this.ville);
+    if (this.ville !== PLUSIEURS_VILLES) formulaire.append('ville', this.ville);
     formulaire.append('premier_jour', this.premierJour);
     formulaire.append('dernier_jour', this.dernierJour);
     formulaire.append('simulation', simulation ? '1' : '0');

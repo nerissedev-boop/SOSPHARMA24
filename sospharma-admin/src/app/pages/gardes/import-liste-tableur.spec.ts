@@ -7,8 +7,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { TerritoireService } from '../../noyau/territoire.service';
-import { BilanListeGardeTableur, LigneImportPharmacie } from '../../noyau/types';
-import { ImportListeTableur, semaineDeGarde } from './import-liste-tableur';
+import { BilanListeGardeTableur, LigneImportPharmacie, TourListeGarde } from '../../noyau/types';
+import { ImportListeTableur, PLUSIEURS_VILLES, semaineDeGarde } from './import-liste-tableur';
 
 registerLocaleData(localeFr);
 
@@ -43,6 +43,18 @@ function ligne(
   };
 }
 
+function tour(autres: Partial<TourListeGarde> = {}): TourListeGarde {
+  return {
+    ville: 'Abidjan',
+    tour: null,
+    etat: 'cree',
+    gardes: 115,
+    debut: '2026-10-31T08:00:00Z',
+    fin: '2026-11-07T08:00:00Z',
+    ...autres,
+  };
+}
+
 function bilan(autres: Partial<BilanListeGardeTableur> = {}): BilanListeGardeTableur {
   return {
     simulation: true,
@@ -54,14 +66,7 @@ function bilan(autres: Partial<BilanListeGardeTableur> = {}): BilanListeGardeTab
     retirees: 0,
     premier_jour: '2026-10-31',
     dernier_jour: '2026-11-06',
-    tour: {
-      ville: 'Abidjan',
-      tour: null,
-      etat: 'cree',
-      gardes: 115,
-      debut: '2026-10-31T08:00:00Z',
-      fin: '2026-11-07T08:00:00Z',
-    },
+    tours: [tour()],
     lignes: [
       ligne(2, 'creer', 'Pharmacie Nouvelle'),
       ligne(3, 'mettre_a_jour', 'Pharmacie de l’Étoile'),
@@ -171,7 +176,7 @@ describe('ImportListeTableur', () => {
   it('annonce le remplacement du brouillon actuel', async () => {
     await repondre(
       await cliquer('Simuler'),
-      bilan({ tour: { ...bilan().tour, tour: 'tg_1', etat: 'remplace' } }),
+      bilan({ tours: [tour({ tour: 'tg_1', etat: 'remplace' })] }),
     );
 
     expect(texte()).toMatch(/Brouillon actuel à remplacer pour Abidjan, du sam\. 31 oct\./);
@@ -180,7 +185,7 @@ describe('ImportListeTableur', () => {
   it('prévient en ocre qu’un tour déjà publié ne sera pas modifié', async () => {
     await repondre(
       await cliquer('Simuler'),
-      bilan({ tour: { ...bilan().tour, tour: 'tg_1', etat: 'deja_publie', gardes: 0 } }),
+      bilan({ tours: [tour({ tour: 'tg_1', etat: 'deja_publie', gardes: 0 })] }),
     );
 
     const phrase = [...racine().querySelectorAll('p')].find((p) =>
@@ -225,16 +230,58 @@ describe('ImportListeTableur', () => {
 
     const requete = await cliquer('Importer en brouillon');
     expect((requete.request.body as FormData).get('simulation')).toBe('0');
-    await repondre(
-      requete,
-      bilan({ simulation: false, tour: { ...bilan().tour, tour: 'tg_semaine' } }),
-    );
+    await repondre(requete, bilan({ simulation: false, tours: [tour({ tour: 'tg_semaine' })] }));
 
     const lien = [...racine().querySelectorAll('a')].find((a) =>
       a.textContent?.includes('Contrôler et publier le tour'),
     )!;
     expect(lien.getAttribute('href')).toBe('/gardes/tg_semaine');
     expect(texte()).toMatch(/Brouillon créé pour Abidjan/);
+  });
+
+  it('n’envoie pas de ville pour une liste de plusieurs villes', async () => {
+    fixture.componentInstance['ville'] = PLUSIEURS_VILLES;
+    const requete = await cliquer('Simuler');
+
+    expect((requete.request.body as FormData).has('ville')).toBe(false);
+    await repondre(requete, bilan());
+  });
+
+  it('donne une ligne par ville, puis un lien vers le tour de chacune après l’import', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fixture.componentInstance['ville'] = PLUSIEURS_VILLES;
+    const villes = [
+      tour({ ville: 'Bouaké', gardes: 8 }),
+      tour({ ville: 'Daloa', gardes: 1, etat: 'remplace', tour: 'tg_daloa' }),
+      tour({ ville: 'Man', gardes: 0, etat: 'deja_publie', tour: 'tg_man' }),
+    ];
+    await repondre(await cliquer('Simuler'), bilan({ tours: villes }));
+
+    expect(texte()).toMatch(/Brouillons à créer ou remplacer du sam\. 31 oct\. .*, 3 villes :/);
+    expect(texte()).toContain('Bouaké : 8 pharmacies.');
+    expect(texte()).toContain('Daloa : 1 pharmacie, remplace le brouillon actuel.');
+    const man = [...racine().querySelectorAll('li')].find((li) => li.textContent?.includes('Man'))!;
+    expect(man.textContent?.trim()).toBe('Man : tour déjà publié, non modifié.');
+    expect(man.className).toContain('text-ocre');
+
+    const requete = await cliquer('Importer en brouillon');
+    await repondre(
+      requete,
+      bilan({
+        simulation: false,
+        tours: villes.map((t) => ({ ...t, tour: t.tour ?? 'tg_bouake' })),
+      }),
+    );
+
+    const liens = [...racine().querySelectorAll('a')].map((a) => [
+      a.textContent?.trim(),
+      a.getAttribute('href'),
+    ]);
+    expect(liens).toEqual([
+      ['Bouaké', '/gardes/tg_bouake'],
+      ['Daloa', '/gardes/tg_daloa'],
+      ['Man (déjà publié)', '/gardes/tg_man'],
+    ]);
   });
 
   it('affiche les erreurs 422 sous leur champ', async () => {

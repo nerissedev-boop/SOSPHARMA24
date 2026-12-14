@@ -53,6 +53,16 @@ final class RapprochementListeGarde
         return array_keys($this->sections());
     }
 
+    /**
+     * Ville ou commune en base désignée par un nom de section (« Bouaké », « SONGON ») : la ville garde la priorité.
+     *
+     * @return array{ville: int, zone: int|null}|null
+     */
+    public function section(string $nom): ?array
+    {
+        return $this->sections()[LectureListeGarde::cle($nom)] ?? null;
+    }
+
     public function rapprocher(EntreeListeGarde $entree): PharmacieRapprochee
     {
         $alertes = [];

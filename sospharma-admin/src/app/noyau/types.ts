@@ -226,6 +226,8 @@ export interface LigneImportPharmacie {
     services: string[];
     assurances: string[];
   };
+  /** Liste de plusieurs villes : ville de la ligne (`null` si elle est vide ou inconnue). */
+  ville?: string | null;
   /** Mise à jour : valeur actuelle de la fiche pour chaque champ qui change. */
   avant?: Record<string, unknown>;
 }
@@ -242,19 +244,25 @@ export interface BilanImportPharmacies {
   lignes: LigneImportPharmacie[];
 }
 
-/** Liste de garde en tableur (POST admin/listes-garde/import avec `fichier`) : le bilan de l'import des pharmacies, la période et le tour. */
+/** Brouillon de tour d'une ville tiré de la liste de garde en tableur. */
+export interface TourListeGarde {
+  ville: string;
+  /** `null` en simulation quand le brouillon est à créer. */
+  tour: string | null;
+  etat: 'cree' | 'remplace' | 'deja_publie';
+  gardes: number;
+  debut: string;
+  fin: string;
+}
+
+/**
+ * Liste de garde en tableur (POST admin/listes-garde/import avec `fichier`) : le bilan de l'import des pharmacies,
+ * la période et un brouillon par ville (sans `ville` choisie : chaque ville de la colonne commune).
+ */
 export interface BilanListeGardeTableur extends BilanImportPharmacies {
   premier_jour: string;
   dernier_jour: string;
-  tour: {
-    ville: string;
-    /** `null` en simulation quand le brouillon est à créer. */
-    tour: string | null;
-    etat: 'cree' | 'remplace' | 'deja_publie';
-    gardes: number;
-    debut: string;
-    fin: string;
-  };
+  tours: TourListeGarde[];
 }
 
 export type Regroupement = 'jour' | 'semaine' | 'mois';

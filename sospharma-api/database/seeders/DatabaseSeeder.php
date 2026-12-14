@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
 
         $this->call([
             TerritoireSeeder::class,
+            VillesInterieurSeeder::class,
             PharmaciesTestSeeder::class,
             AssurancesTestSeeder::class,
             ComptesTestSeeder::class,

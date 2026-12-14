@@ -19,6 +19,7 @@ use Illuminate\Http\JsonResponse;
 /**
  * Liste de garde officielle : texte collé (toutes villes, analyse pour l'écran de relecture puis import avec décisions)
  * ou tableur d'une ville (import avec `simulation` pour l'aperçu, comme l'import des pharmacies). Brouillons dans les deux cas.
+ * Tableur sans ville : liste de l'intérieur, chaque ligne rattachée à la ville de sa colonne commune.
  */
 class AdminListeGardeController extends Controller
 {
@@ -41,6 +42,19 @@ class AdminListeGardeController extends Controller
     {
         $jour = fn (?string $date): ?CarbonImmutable => $date !== null ? CarbonImmutable::createFromFormat('!Y-m-d', $date) ?: null : null;
         $simulation = $request->boolean('simulation');
+
+        if ($request->parFichier() && ! $request->filled('ville')) {
+            $bilan = $importCsv->importerPlusieursVilles(
+                $request->file('fichier'),
+                $jour($request->validated('premier_jour')),
+                $jour($request->validated('dernier_jour')),
+                $request->compte(),
+                $simulation,
+                array_map('intval', (array) $request->validated('exclure', [])),
+            );
+
+            return $simulation ? ApiResponse::ok($bilan) : ApiResponse::created($bilan);
+        }
 
         if ($request->parFichier()) {
             $bilan = $importCsv->importer(

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Gardes\Services;
 
 use App\Commun\Securite\CompteAvecRole;
+use App\Commun\Support\LecteurCsv;
 use App\Modules\Pharmacies\Models\Pharmacie;
 use App\Modules\Pharmacies\Services\ImportPharmacies;
 use App\Modules\Territoire\Models\Ville;
@@ -18,15 +19,20 @@ use Illuminate\Support\Facades\Log;
  * chaque ligne est reconnue comme dans l'import des pharmacies, en mode « liste de garde » (la fiche reconnue n'est
  * que complétée), puis toutes les pharmacies reconnues ou créées forment le brouillon de la ville pour la période.
  * Les lignes ambiguës, en erreur ou retirées ne sont ni appliquées ni mises de garde.
+ * Sans ville choisie (liste de l'intérieur) : importerPlusieursVilles(), une ville par ligne.
  */
 final class ImportListeGardeCsv
 {
     /** Lignes qui mettent une pharmacie de garde. */
     private const RETENUES = [ImportPharmacies::CREER, ImportPharmacies::METTRE_A_JOUR, ImportPharmacies::INCHANGEE];
 
+    /** Plusieurs villes : la colonne `commune` porte la ville (ou la commune) de chaque ligne. */
+    private const COLONNES_PLUSIEURS_VILLES = ['nom', 'commune'];
+
     public function __construct(
         private readonly ImportPharmacies $annuaire,
         private readonly BrouillonListeGarde $brouillons,
+        private readonly RapprochementListeGarde $rapprochement,
     ) {}
 
     /**
@@ -70,6 +76,134 @@ final class ImportListeGardeCsv
     }
 
     /**
+     * Liste de plusieurs villes (celle de l'intérieur) : la colonne `commune` désigne pour chaque ligne une ville en base
+     * (« Bouaké ») ou une commune (« Songon », rattachée à sa ville). Les lignes de chaque ville passent dans l'import
+     * des pharmacies de cette ville, et chaque ville reçoit son brouillon pour la période. Une ligne dont la ville est
+     * vide ou inconnue est en erreur ; une ville sans aucune pharmacie retenue n'a pas de brouillon.
+     *
+     * @param  list<int>  $exclure  numéros de ligne retirés dans l'aperçu
+     * @return array<string, mixed> bilan de l'import des pharmacies (chaque ligne porte `ville`), plus premier_jour,
+     *                              dernier_jour et tours (un par ville)
+     */
+    public function importerPlusieursVilles(
+        UploadedFile $fichier,
+        CarbonImmutable $premierJour,
+        CarbonImmutable $dernierJour,
+        ?CompteAvecRole $auteur,
+        bool $simulation = false,
+        array $exclure = [],
+    ): array {
+        $lignes = LecteurCsv::lire($fichier, self::COLONNES_PLUSIEURS_VILLES);
+        $retirees = array_flip($exclure);
+
+        /** @var array<int, list<array{ligne: int, valeurs: array<string, string>}>> $parVille */
+        $parVille = [];
+        $horsVille = [];
+        foreach ($lignes as $ligne) {
+            $nom = trim($ligne['valeurs']['commune']);
+            $section = $nom !== '' ? $this->rapprochement->section($nom) : null;
+            if ($section === null) {
+                $horsVille[] = $this->ligneSansVille($ligne['ligne'], $ligne['valeurs']['nom'], $nom, isset($retirees[$ligne['ligne']]));
+
+                continue;
+            }
+            // Ville nommée dans la colonne commune : ce n'est pas une commune de cette ville.
+            if ($section['zone'] === null) {
+                $ligne['valeurs']['commune'] = '';
+            }
+            $parVille[$section['ville']][] = $ligne;
+        }
+
+        $villes = Ville::query()->whereIn('id', array_keys($parVille))->with('pays')->orderBy('nom')->get();
+        $traiter = function () use ($villes, $parVille, $simulation, $exclure, $premierJour, $dernierJour, $auteur): array {
+            $resultats = [];
+            foreach ($villes as $ville) {
+                $bilan = $this->annuaire->importerLignes($ville, $parVille[$ville->id], $simulation, $exclure, listeGarde: true);
+                $retenues = $this->retenues($bilan);
+                $tour = match (true) {
+                    $retenues === [] => null,
+                    $simulation => $this->brouillons->apercu($ville->id, count($retenues), $premierJour, $dernierJour),
+                    default => $this->brouillons->remplir(
+                        $ville->id,
+                        Pharmacie::query()->whereIn('id_public', $retenues)->pluck('id')->all(),
+                        $premierJour,
+                        $dernierJour,
+                        $auteur,
+                    ),
+                };
+                $resultats[] = [$ville, $bilan, $tour];
+            }
+
+            return $resultats;
+        };
+        $resultats = $simulation ? $traiter() : DB::transaction($traiter);
+
+        $bilan = ['simulation' => $simulation, 'creees' => 0, 'mises_a_jour' => 0, 'inchangees' => 0, 'ambigues' => 0, 'erreurs' => 0, 'retirees' => 0];
+        $toutes = [];
+        $tours = [];
+        foreach ($resultats as [$ville, $bilanVille, $tour]) {
+            foreach (array_keys($bilan) as $cle) {
+                if ($cle !== 'simulation') {
+                    $bilan[$cle] += $bilanVille[$cle];
+                }
+            }
+            foreach ($bilanVille['lignes'] as $ligne) {
+                $ligne['ville'] = $ville->nom;
+                if (isset($ligne['valeurs']) && $ligne['valeurs']['commune'] === null) {
+                    $ligne['valeurs']['commune'] = $ville->nom;
+                }
+                $toutes[] = $ligne;
+            }
+            if ($tour !== null) {
+                $tours[] = $tour;
+            }
+        }
+        foreach ($horsVille as $ligne) {
+            $bilan[$ligne['action'] === ImportPharmacies::RETIREE ? 'retirees' : 'erreurs']++;
+            $toutes[] = $ligne;
+        }
+        usort($toutes, fn (array $a, array $b): int => $a['ligne'] <=> $b['ligne']);
+
+        if (! $simulation) {
+            Log::info('Liste de garde de plusieurs villes importée depuis un tableur', [
+                'tours' => array_map(fn (array $t): array => ['ville' => $t['ville'], 'tour' => $t['tour'], 'etat' => $t['etat'], 'gardes' => $t['gardes']], $tours),
+                'creees' => $bilan['creees'],
+                'ambigues' => $bilan['ambigues'],
+                'erreurs' => $bilan['erreurs'],
+                'compte_id' => $auteur?->idInterne(),
+            ]);
+        }
+
+        return $bilan + [
+            'premier_jour' => $premierJour->toDateString(),
+            'dernier_jour' => $dernierJour->toDateString(),
+            'tours' => $tours,
+            'lignes' => $toutes,
+        ];
+    }
+
+    /** @return array<string, mixed> ligne de l'aperçu, au format de l'import des pharmacies */
+    private function ligneSansVille(int $numero, string $nom, string $section, bool $retiree): array
+    {
+        $message = match (true) {
+            $retiree => "Retirée avant l'import.",
+            $section === '' => 'Ville manquante : remplissez la colonne commune.',
+            default => "Ville ou commune inconnue : {$section}. Créez-la dans Territoire ou corrigez le nom.",
+        };
+
+        return [
+            'ligne' => $numero,
+            'nom' => $nom,
+            'action' => $retiree ? ImportPharmacies::RETIREE : ImportPharmacies::ERREUR,
+            'pharmacie' => null,
+            'methode' => null,
+            'changements' => [],
+            'messages' => [$message],
+            'ville' => null,
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $bilan
      * @return list<string> identifiants publics des pharmacies à mettre de garde
      */
@@ -97,6 +231,8 @@ final class ImportListeGardeCsv
             'premier_jour' => $premierJour->toDateString(),
             'dernier_jour' => $dernierJour->toDateString(),
             'tour' => $tour,
+            // Même clé que l'import de plusieurs villes : l'écran lit toujours `tours`.
+            'tours' => [$tour],
             'lignes' => $lignes,
         ];
     }

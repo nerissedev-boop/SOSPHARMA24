@@ -106,7 +106,19 @@ final class ImportPharmacies
      */
     public function importer(Ville $ville, UploadedFile $fichier, bool $simulation = false, array $exclure = [], bool $listeGarde = false): array
     {
-        $lignes = LecteurCsv::lire($fichier, self::COLONNES);
+        return $this->importerLignes($ville, LecteurCsv::lire($fichier, self::COLONNES), $simulation, $exclure, $listeGarde);
+    }
+
+    /**
+     * Mêmes règles qu'importer(), sur des lignes déjà lues (liste de garde de plusieurs villes, répartie ville par ville).
+     *
+     * @param  list<array{ligne: int, valeurs: array<string, string>}>  $lignes  comme LecteurCsv::lire()
+     * @param  list<int>  $exclure
+     * @return array{simulation: bool, creees: int, mises_a_jour: int, inchangees: int, ambigues: int, erreurs: int,
+     *     retirees: int, lignes: list<array<string, mixed>>}
+     */
+    public function importerLignes(Ville $ville, array $lignes, bool $simulation = false, array $exclure = [], bool $listeGarde = false): array
+    {
         $this->listeGarde = $listeGarde;
         $this->aCreer = [];
         $ville->loadMissing('pays');
