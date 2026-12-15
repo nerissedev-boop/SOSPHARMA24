@@ -70,7 +70,9 @@ for (const nom of ICONES) {
   if (!icone) throw new Error(`Icône introuvable dans Healthicons : ${nom}`);
   const { jsx, utilisees } = versJsx(icone.body);
   utilisees.forEach((u) => toutes.add(u));
-  composants.push({ nom, composant: `Hi${pascal(nom)}`, jsx });
+  // Les variantes « -24px » ont leur propre grille de 24 : sans leur viewBox, elles sortent à moitié taille, collées en haut à gauche.
+  const grille = icone.width ?? taille;
+  composants.push({ nom, composant: `Hi${pascal(nom)}`, jsx, grille });
 }
 
 const importsSvg = [...toutes].filter((x) => x !== 'Svg').sort();
@@ -104,7 +106,7 @@ ${composants
     (c) => `/** Healthicons « ${c.nom} ». */
 export function ${c.composant}({ color, ...p }: PropsIcone) {
   return (
-    <Svg {...props(p)}>
+    <Svg {...props(p)}${c.grille !== taille ? ` viewBox="0 0 ${c.grille} ${c.grille}"` : ''}>
       ${c.jsx}
     </Svg>
   );

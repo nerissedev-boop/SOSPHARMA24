@@ -29,6 +29,12 @@ describe('Barre d’onglets', () => {
     expect(JSON.stringify(screen.toJSON())).toContain(extrait(ambulance));
   });
 
+  it('Urgence : l’ambulance garde sa grille de 24, sinon elle sort à moitié taille en haut à gauche du rond', async () => {
+    const ambulance = await rendu(<HiAmbulance24px size={26} color={jetonsJour.blanc} />);
+    expect(ambulance).toContain('"vbWidth":24');
+    expect(ambulance).toContain('"vbHeight":24');
+  });
+
   it('Urgence : ambulance de 26 comme les autres icônes, rond de 40 remonté de 8, libellé sur la ligne des autres', async () => {
     await rendre(<BarreOnglets actif="accueil" onSelection={jest.fn()} />);
     const rond = StyleSheet.flatten(screen.getByTestId('onglet-urgence-rond').props.style);
