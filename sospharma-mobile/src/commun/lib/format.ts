@@ -29,6 +29,15 @@ export function environ(texte: string, approximative: boolean): string {
   return approximative && texte ? t('commun.environ', { valeur: texte }) : texte;
 }
 
+/**
+ * « Cocody, Abidjan ». Une ville de l'intérieur n'a qu'une commune, du même nom : « Bouaké » une seule fois.
+ * L'un des deux absent : l'autre seul.
+ */
+export function communeEtVille(commune: string, ville: string): string {
+  if (!commune || !ville || commune.localeCompare(ville, 'fr', { sensitivity: 'base' }) === 0) return commune || ville;
+  return t('commun.zoneVille', { zone: commune, ville });
+}
+
 /** Distance arrondie au kilomètre (listes de communes) : 4200 -> "4 km". */
 export function distanceKmEntier(metres: number): string {
   return `${entier().format(Math.max(1, Math.round(metres / 1000)))} km`;

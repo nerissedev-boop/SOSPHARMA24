@@ -4,7 +4,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { distanceMetres, t, type Coordonnees, ouvrirReglages } from '@/commun/lib';
+import { communeEtVille, distanceMetres, t, type Coordonnees, ouvrirReglages } from '@/commun/lib';
 import { ombres, rayons, useTheme } from '@/commun/theme';
 import { useMargeBas, avecErrorBoundary, Bouton, BoutonIcone, Ecran, IconeCoche, IconeHorloge, IconeViseur, Texte, useRetour } from '@/commun/ui';
 import { CarteBase, carteDisponible, PointPosition, Repere, type RefCarte } from '@/commun/ui/carte';
@@ -56,7 +56,7 @@ function Position() {
   const precision = etat.statut === 'ok' ? etat.precision : null;
   const precisionOk = precision !== null && precision <= PRECISION_MAX_M;
   const zone = useZoneDetectee(repere ? { latitude: Number(repere.latitude.toFixed(4)), longitude: Number(repere.longitude.toFixed(4)) } : null);
-  const commune = zone.data ? t('commun.zoneVille', { zone: zone.data.zone.nom, ville: zone.data.ville.nom }) : zone.isFetching ? '…' : t('releve.communeInconnue');
+  const commune = zone.data ? communeEtVille(zone.data.zone.nom, zone.data.ville.nom) : zone.isFetching ? '…' : t('releve.communeInconnue');
 
   const valider = () => {
     if (!repere || precision === null || !precisionOk) return;

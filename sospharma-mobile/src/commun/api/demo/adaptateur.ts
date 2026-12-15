@@ -6,7 +6,7 @@
  * d'erreur. Le reste de l'app (client, hooks, cache, réactions aux erreurs) tourne
  * donc exactement comme avec l'API réelle. Toutes les données sont FICTIVES.
  */
-import { distanceMetres, marcheMinutes } from '../../lib/geo';
+import { comparerDistance, distanceMetres, marcheMinutes } from '../../lib/geo';
 import { stockage } from '../../lib/stockage';
 import { heureLocale, isoUtc, localVersUtc } from '../../lib/temps';
 import { calculerStatut } from '../../regles/statut';
@@ -31,14 +31,17 @@ import type { CodeErreurApi } from '../types';
 import {
   ASSURANCES_CI,
   CADRE_ABIDJAN,
+  CADRE_YAMOUSSOUKRO,
   COMMUNES,
+  COMMUNES_YAMOUSSOUKRO,
   decaler,
   FAVORIS_PAR_DEFAUT,
   FUSEAU_DEMO,
+  LIEU_COCODY,
   LOCALITES_NON_COUVERTES,
   PAYS,
   PHARMACIES,
-  REFERENCE,
+  PHARMACIES_YAMOUSSOUKRO,
   TELEPHONE_FICTIF,
   VILLES,
   type PharmacieDemo,
@@ -62,6 +65,15 @@ let horloge: () => Date = () => new Date();
 export function reglerDemo(options: { latence?: number; maintenant?: () => Date }): void {
   if (options.latence !== undefined) latence = options.latence;
   if (options.maintenant) horloge = options.maintenant;
+}
+
+/** Abidjan puis la ville de l'intérieur ; `PHARMACIES` seul reste le jeu des maquettes (agents, propositions). */
+const TOUTES = [...PHARMACIES, ...PHARMACIES_YAMOUSSOUKRO];
+
+function communesDe(villeId: string): typeof COMMUNES {
+  if (villeId === 'abj') return COMMUNES;
+  if (villeId === 'yam') return COMMUNES_YAMOUSSOUKRO;
+  return [];
 }
 
 const signalementsDuJour: Record<string, number> = {};
@@ -153,19 +165,21 @@ function assurancesDe(p: PharmacieDemo): AssurancePharmacie[] {
 function versResume(p: PharmacieDemo, depuis: { latitude: number; longitude: number } | null): PharmacieResume {
   const maintenant = horloge();
   const tour = tourEnCours(maintenant);
-  const coord = decaler(REFERENCE, p.distanceM, p.cap);
+  const lieu = p.lieu ?? LIEU_COCODY;
+  const coord = p.sansPosition ? null : decaler(lieu.centre, p.distanceM, p.cap);
   const gardes = p.garde !== null ? [tour] : [];
   const statut = calculerStatut({ h24: p.h24, horaires: p.horaires, gardes }, maintenant, FUSEAU_DEMO);
-  const distance = depuis ? distanceMetres(depuis, coord) : null;
+  const distance = depuis && coord ? distanceMetres(depuis, coord) : null;
   return {
     id: p.id,
     nom: p.nom,
     adresse: p.adresse,
-    commune: 'Cocody',
-    commune_id: 'abj-cocody',
-    ville: 'Abidjan',
-    ...coord,
-    position_confirmee: p.approximative !== true,
+    commune: lieu.commune,
+    commune_id: lieu.commune_id,
+    ville: lieu.ville,
+    latitude: coord?.latitude ?? null,
+    longitude: coord?.longitude ?? null,
+    position_confirmee: coord !== null && p.approximative !== true,
     telephone: TELEPHONE_FICTIF,
     whatsapp: p.whatsapp ? TELEPHONE_FICTIF : null,
     h24: p.h24,
@@ -201,8 +215,9 @@ function versFiche(p: PharmacieDemo, depuis: { latitude: number; longitude: numb
   };
 }
 
+/** Comme l'API : sans distance (position à confirmer), après les pharmacies situées. */
 function trierParDistance(liste: PharmacieResume[]): PharmacieResume[] {
-  return [...liste].sort((a, b) => (a.distance_m ?? 0) - (b.distance_m ?? 0));
+  return [...liste].sort(comparerDistance);
 }
 
 function appliquerFiltres(liste: PharmacieResume[], params: Record<string, string>): PharmacieResume[] {
@@ -233,11 +248,11 @@ function enregistrerFavoris(liste: string[]): void {
   stockage().set('demo.favoris', JSON.stringify(liste));
 }
 
-function zones(depuis: { latitude: number; longitude: number } | null, q: string): Zone[] {
+function zones(depuis: { latitude: number; longitude: number } | null, q: string, villeId = 'abj'): Zone[] {
   const recherche = q.trim().toLocaleLowerCase('fr');
-  return COMMUNES.filter((c) => !recherche || c.nom.toLocaleLowerCase('fr').includes(recherche)).map((c) => ({
+  return communesDe(villeId).filter((c) => !recherche || c.nom.toLocaleLowerCase('fr').includes(recherche)).map((c) => ({
     id: c.id,
-    ville_id: 'abj',
+    ville_id: villeId,
     nom: c.nom,
     type: 'commune' as const,
     latitude: c.latitude,
@@ -496,13 +511,11 @@ function router(r: Requete): Reponse {
     return ok(VILLES.filter((v) => v.pays_code === m?.[1]));
   }
   if (methode === 'GET' && (m = chemin.match(/^\/villes\/([\w-]+)\/zones$/))) {
-    if (m[1] !== 'abj') return ok([]);
-    return ok(zones(ici, params.q ?? ''));
+    return ok(zones(ici, params.q ?? '', m[1]));
   }
   if (methode === 'GET' && (m = chemin.match(/^\/villes\/([\w-]+)\/compteurs$/))) {
-    if (m[1] !== 'abj') return ok([]);
     return ok(
-      COMMUNES.map((c) => ({
+      communesDe(m[1] ?? '').map((c) => ({
         zone_id: c.id,
         nom: c.nom,
         latitude: c.latitude,
@@ -514,19 +527,17 @@ function router(r: Requete): Reponse {
   }
   if (methode === 'GET' && chemin === '/zones/depuis-position') {
     if (!ici) return erreur(400, 'BAD_REQUEST', 'Position manquante.');
-    const dedans =
-      ici.latitude >= CADRE_ABIDJAN.minLat &&
-      ici.latitude <= CADRE_ABIDJAN.maxLat &&
-      ici.longitude >= CADRE_ABIDJAN.minLng &&
-      ici.longitude <= CADRE_ABIDJAN.maxLng;
-    if (!dedans) {
+    const dans = (cadre: typeof CADRE_ABIDJAN) =>
+      ici.latitude >= cadre.minLat && ici.latitude <= cadre.maxLat && ici.longitude >= cadre.minLng && ici.longitude <= cadre.maxLng;
+    const villeId = dans(CADRE_ABIDJAN) ? 'abj' : dans(CADRE_YAMOUSSOUKRO) ? 'yam' : null;
+    if (!villeId) {
       const proche = [...LOCALITES_NON_COUVERTES].sort((a, b) => distanceMetres(ici, a) - distanceMetres(ici, b))[0];
       const ville = proche && distanceMetres(ici, proche) < 60000 ? proche.nom : null;
       return erreur(422, 'ZONE_NOT_COVERED', 'Cette zone n’est pas encore couverte.', { ville });
     }
-    const liste = zones(ici, '').sort((a, b) => (a.distance_m ?? 0) - (b.distance_m ?? 0));
+    const liste = zones(ici, '', villeId).sort((a, b) => (a.distance_m ?? 0) - (b.distance_m ?? 0));
     const zone = liste[0];
-    const ville = VILLES[0];
+    const ville = VILLES.find((v) => v.id === villeId);
     if (!zone || !ville) return erreur(500, 'SERVER_ERROR', 'Erreur de la démo.');
     const resultat: ZoneDetectee = { zone, ville, pays_code: 'CI' };
     return ok(resultat);
@@ -544,9 +555,9 @@ function router(r: Requete): Reponse {
     const limite = Math.min(Number(params.limite ?? 20) || 20, 50);
     const liste = trierParDistance(
       appliquerFiltres(
-        PHARMACIES.map((p) => versResume(p, ici)),
+        TOUTES.map((p) => versResume(p, ici)),
         params,
-      ).filter((p) => (p.distance_m ?? 0) <= rayon),
+      ).filter((p) => p.distance_m !== null && p.distance_m <= rayon),
     ).slice(0, limite);
     return ok(liste, 200, { rayon, limite, nombre: liste.length });
   }
@@ -556,7 +567,7 @@ function router(r: Requete): Reponse {
       return erreur(400, 'BAD_REQUEST', 'Cadre de carte invalide.');
     }
     const liste = appliquerFiltres(
-      PHARMACIES.map((p) => versResume(p, ici)),
+      TOUTES.map((p) => versResume(p, ici)),
       params,
     ).filter(
       (p) =>
@@ -572,14 +583,14 @@ function router(r: Requete): Reponse {
   if (methode === 'GET' && chemin === '/pharmacies/recherche') {
     const q = (params.q ?? '').trim().toLocaleLowerCase('fr');
     const liste = trierParDistance(
-      PHARMACIES.map((p) => versResume(p, ici)).filter(
+      TOUTES.map((p) => versResume(p, ici)).filter(
         (p) => !q || p.nom.toLocaleLowerCase('fr').includes(q) || p.adresse.toLocaleLowerCase('fr').includes(q),
       ),
     );
     return ok(liste, 200, { rayon: 5000, limite: 20, nombre: liste.length });
   }
   if (methode === 'GET' && (m = chemin.match(/^\/pharmacies\/(ph_\d+)$/))) {
-    const p = PHARMACIES.find((x) => x.id === m?.[1]);
+    const p = TOUTES.find((x) => x.id === m?.[1]);
     if (!p) return erreur(404, 'NOT_FOUND', 'Cette pharmacie est introuvable.');
     return ok(versFiche(p, ici));
   }
@@ -591,10 +602,13 @@ function router(r: Requete): Reponse {
 
   // ---------------- Gardes ----------------
   if (methode === 'GET' && chemin === '/gardes/en-cours') {
-    if (params.ville && params.ville !== 'abj') return erreur(404, 'NOT_FOUND', 'Aucun tour de garde publié pour cette ville.');
+    const villeId = params.ville || 'abj';
+    if (communesDe(villeId).length === 0) return erreur(404, 'NOT_FOUND', 'Aucun tour de garde publié pour cette ville.');
     const tour = tourEnCours(horloge());
-    const pharmacies = trierParDistance(PHARMACIES.filter((p) => p.garde !== null).map((p) => versResume(p, ici)));
-    const resultat: TourGarde = { id: 'tg_demo', ville_id: 'abj', ...tour, confirme_le: tour.debut, pharmacies };
+    const pharmacies = trierParDistance(
+      TOUTES.filter((p) => p.garde !== null && (p.lieu ?? LIEU_COCODY).ville_id === villeId).map((p) => versResume(p, ici)),
+    );
+    const resultat: TourGarde = { id: villeId === 'abj' ? 'tg_demo' : `tg_demo_${villeId}`, ville_id: villeId, ...tour, confirme_le: tour.debut, pharmacies };
     return ok(resultat);
   }
 
@@ -719,7 +733,7 @@ function router(r: Requete): Reponse {
   }
 
   if ((m = chemin.match(/^\/agent\/pharmacies\/(ph_\w+)\/telephones(?:\/(tl_\w+))?$/))) {
-    const pharmacie = PHARMACIES.find((x) => x.id === m?.[1]);
+    const pharmacie = TOUTES.find((x) => x.id === m?.[1]);
     if (!pharmacie) return erreur(404, 'NOT_FOUND', 'Pharmacie introuvable.');
     const liste = telephonesDemo(pharmacie);
     const idNumero = m[2];
@@ -835,11 +849,11 @@ function router(r: Requete): Reponse {
   if (methode === 'DELETE' && chemin === '/appareils/moi') return ok(null);
   if (methode === 'GET' && chemin === '/appareils/moi/favoris') {
     const ids = favoris();
-    return ok(PHARMACIES.filter((p) => ids.includes(p.id)).map((p) => versResume(p, ici)));
+    return ok(TOUTES.filter((p) => ids.includes(p.id)).map((p) => versResume(p, ici)));
   }
   if (methode === 'POST' && chemin === '/appareils/moi/favoris') {
     const id = (corps as { pharmacie_id?: unknown } | undefined)?.pharmacie_id;
-    if (typeof id !== 'string' || !PHARMACIES.some((p) => p.id === id)) {
+    if (typeof id !== 'string' || !TOUTES.some((p) => p.id === id)) {
       return erreur(422, 'VALIDATION_FAILED', 'Pharmacie inconnue.', { pharmacie_id: ['Pharmacie inconnue.'] });
     }
     enregistrerFavoris([...new Set([...favoris(), id])]);

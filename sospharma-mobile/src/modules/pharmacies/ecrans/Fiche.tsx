@@ -20,6 +20,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { reactionPour } from '@/commun/api';
 import {
   approximatif,
+  communeEtVille,
   dateCourte,
   distanceKm,
   environ,
@@ -287,7 +288,7 @@ function Fiche() {
   const approximative = !sansPosition && positionApproximative(fiche);
   const accepte = accepteMesAssurances(fiche, miennes);
   const numero = fiche.telephone ? telephoneAffiche(fiche.telephone, pays?.indicatif) : null;
-  const communeVille = [fiche.commune, fiche.ville].filter(Boolean).join(', ');
+  const communeVille = communeEtVille(fiche.commune, fiche.ville);
   const distance = !sansPosition && fiche.distance_m !== null ? distanceKm(fiche.distance_m) : '';
   const marche = distance && fiche.marche_min !== null ? t('fiche.aPied', { minutes: fiche.marche_min }) : '';
   const suite = [approximatif(marche, approximative), fiche.commune].filter(Boolean).join(' · ');

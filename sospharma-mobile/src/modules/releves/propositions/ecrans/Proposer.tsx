@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { alerte, distanceMetres, isoUtc, signalerErreur, t, type Coordonnees, ouvrirReglages } from '@/commun/lib';
+import { alerte, communeEtVille, distanceMetres, isoUtc, signalerErreur, t, type Coordonnees, ouvrirReglages } from '@/commun/lib';
 import { ombres, rayons, useTheme } from '@/commun/theme';
 import {
   avecErrorBoundary,
@@ -145,7 +145,7 @@ function Proposer() {
   };
 
   const lieu = [
-    zone.data ? t('commun.zoneVille', { zone: zone.data.zone.nom, ville: zone.data.ville.nom }) : null,
+    zone.data ? communeEtVille(zone.data.zone.nom, zone.data.ville.nom) : null,
     precision !== null ? t('releve.precisionCourte', { precision }) : null,
   ]
     .filter(Boolean)

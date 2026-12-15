@@ -1,12 +1,15 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { de, t, usePreferences } from '@/commun/lib';
+import { donneesOuErreur, useReactionErreur, type Ville } from '@/commun/api';
+import { communeEtVille, de, normaliserRecherche, t, usePreferences } from '@/commun/lib';
 import { CIBLE_TACTILE, rayons, useTheme } from '@/commun/theme';
 import {
   avecErrorBoundary,
   ChampRecherche,
+  ChargementCroix,
   Ecran,
   EnTete,
   HiGeoLocation,
@@ -18,6 +21,7 @@ import {
   useMargeBas,
 } from '@/commun/ui';
 
+import { clesTerritoire, lireZones } from '../api';
 import { LigneCommune } from '../composants/LigneCommune';
 import { usePays, usePaysCourant, useVilles } from '../hooks/usePays';
 import { usePosition } from '../hooks/usePosition';
@@ -35,19 +39,23 @@ function ChangerZone() {
   const { pays } = usePaysCourant();
   usePays();
   const villes = useVilles(paysCode);
-  const { zone } = useZoneCourante();
+  const { zone, point } = useZoneCourante();
   const { position, actualiser, enCours } = usePosition();
+  const client = useQueryClient();
+  const reagir = useReactionErreur();
+  const [villeEnCours, setVilleEnCours] = useState<string | null>(null);
   const detection = useZoneDetectee(position);
 
   const villeOuverte = villes.data?.find((v) => v.id === zone?.villeId) ?? villes.data?.find((v) => v.statut === 'ouverte');
   const communes = useCommunes(villeOuverte?.id ?? null, recherche);
-  const autresVilles = useMemo(
-    () =>
-      (villes.data ?? []).filter(
-        (v) => v.statut === 'bientot' && (!recherche || v.nom.toLocaleLowerCase('fr').includes(recherche.toLocaleLowerCase('fr'))),
-      ),
-    [villes.data, recherche],
-  );
+  // Les autres villes ouvertes d'abord (on peut y choisir une commune), puis celles qui ouvriront bientôt.
+  const autresVilles = useMemo(() => {
+    const cherche = normaliserRecherche(recherche.trim());
+    return (villes.data ?? [])
+      .filter((v) => v.id !== villeOuverte?.id && (!cherche || normaliserRecherche(v.nom).includes(cherche)))
+      .sort((a, b) => Number(a.statut !== 'ouverte') - Number(b.statut !== 'ouverte'));
+  }, [villes.data, villeOuverte?.id, recherche]);
+  const nombreCommunes = villeOuverte ? villeOuverte.nombre_communes || communes.data?.length || 0 : 0;
   const proches = useMemo(
     () => [...(communes.data ?? [])].sort((a, b) => (a.distance_m ?? 0) - (b.distance_m ?? 0)).slice(0, recherche ? 13 : 5),
     [communes.data, recherche],
@@ -77,8 +85,47 @@ function ChangerZone() {
     revenirAccueil();
   };
 
+  /**
+   * Autre ville ouverte. Plusieurs communes : leur liste. Une seule (les villes de l'intérieur) :
+   * elle est choisie tout de suite. Nombre inconnu (ancienne API) : on lit ses communes pour trancher.
+   */
+  const choisirVille = async (ville: Ville) => {
+    if (villeEnCours) return;
+    const listeCommunes = () => router.push({ pathname: '/zone/communes', params: { ville: ville.id } });
+    if (ville.nombre_communes > 1) {
+      listeCommunes();
+      return;
+    }
+    setVilleEnCours(ville.id);
+    try {
+      const liste = await client.fetchQuery({
+        queryKey: clesTerritoire.zones(ville.id, '', point),
+        queryFn: async () => donneesOuErreur(await lireZones(ville.id, '', point)),
+      });
+      const [seule] = liste;
+      if (liste.length !== 1 || !seule) {
+        listeCommunes();
+        return;
+      }
+      definirZone({
+        zoneId: seule.id,
+        nom: seule.nom,
+        villeId: ville.id,
+        villeNom: ville.nom,
+        latitude: seule.latitude,
+        longitude: seule.longitude,
+        source: 'manuelle',
+      });
+      revenirAccueil();
+    } catch (e) {
+      reagir(e);
+    } finally {
+      setVilleEnCours(null);
+    }
+  };
+
   const detecte = detection.data
-    ? t('zone.detecte', { zone: detection.data.zone.nom, ville: detection.data.ville.nom })
+    ? t('zone.detecte', { lieu: communeEtVille(detection.data.zone.nom, detection.data.ville.nom) })
     : t('zone.positionInconnue');
 
   return (
@@ -155,7 +202,7 @@ function ChangerZone() {
               {t('zone.aucune')}
             </Texte>
           ) : null}
-          {villeOuverte && !recherche ? (
+          {villeOuverte && !recherche && nombreCommunes > 1 ? (
             <Pressable
               onPress={() => router.push('/zone/communes')}
               accessibilityRole="button"
@@ -164,7 +211,7 @@ function ChangerZone() {
             >
               <Texte variante="boutonPetit" couleur={c.vertTexte}>
                 {/* L'API ne donne pas le nombre de communes : à défaut, celles chargées pour la ville. */}
-                {t('zone.toutes', { deVille: de(villeOuverte.nom), ville: villeOuverte.nom, count: villeOuverte.nombre_communes || communes.data?.length || 0 })}
+                {t('zone.toutes', { deVille: de(villeOuverte.nom), ville: villeOuverte.nom, count: nombreCommunes })}
               </Texte>
               <IconeChevronDroite size={18} color={c.vertTexte} />
             </Pressable>
@@ -176,7 +223,32 @@ function ChangerZone() {
             <Texte variante="sectionMoyenne" titre style={styles.titreAutres}>
               {t('zone.autresVilles')}
             </Texte>
-            {autresVilles.map((v) => (
+            {autresVilles.map((v) =>
+              v.statut === 'ouverte' ? (
+                <Pressable
+                  key={v.id}
+                  onPress={() => void choisirVille(v)}
+                  accessibilityRole="button"
+                  accessibilityLabel={v.nombre_communes > 1 ? `${v.nom}, ${t('communes.nombre', { count: v.nombre_communes })}` : v.nom}
+                  accessibilityState={{ busy: villeEnCours === v.id }}
+                  style={({ pressed }) => [styles.ville, { opacity: pressed ? 0.75 : 1 }]}
+                  testID={`ville-${v.id}`}
+                >
+                  <View style={styles.flexTexte}>
+                    <Texte variante="corpsFort">{v.nom}</Texte>
+                    {v.nombre_communes > 1 ? (
+                      <Texte variante="libelle" couleur={c.texteSecondaire}>
+                        {t('communes.nombre', { count: v.nombre_communes })}
+                      </Texte>
+                    ) : null}
+                  </View>
+                  {villeEnCours === v.id ? (
+                    <ChargementCroix taille={16} halo={false} />
+                  ) : v.nombre_communes > 1 ? (
+                    <IconeChevronDroite size={18} color={c.texteSecondaire} />
+                  ) : null}
+                </Pressable>
+              ) : (
               <Pressable
                 key={v.id}
                 onPress={() => router.push({ pathname: '/zone/non-couverte', params: { ville: v.nom } })}
@@ -193,7 +265,8 @@ function ChangerZone() {
                   </Texte>
                 </View>
               </Pressable>
-            ))}
+              ),
+            )}
           </View>
         ) : null}
       </ScrollView>

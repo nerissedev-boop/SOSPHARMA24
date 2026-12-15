@@ -1,5 +1,5 @@
 import type { PharmacieResume } from '@/commun/api';
-import { lienPosition, t, telephoneAffiche } from '@/commun/lib';
+import { communeEtVille, lienPosition, t, telephoneAffiche } from '@/commun/lib';
 
 /** Message pour un chauffeur : la pharmacie, son adresse, sa commune et le lien de sa position. */
 export function messageChauffeur(
@@ -9,7 +9,7 @@ export function messageChauffeur(
   return [
     t('itineraire.chauffeurDestination', { nom: p.nom }),
     p.adresse,
-    [p.commune, p.ville].filter(Boolean).join(', '),
+    communeEtVille(p.commune, p.ville),
     p.latitude !== null && p.longitude !== null
       ? t('itineraire.chauffeurPosition', { lien: lienPosition({ latitude: p.latitude, longitude: p.longitude }) })
       : null,

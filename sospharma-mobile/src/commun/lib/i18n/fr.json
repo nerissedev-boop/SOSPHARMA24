@@ -305,7 +305,7 @@
     "titre": "Changer de zone",
     "pays": "Pays : {{pays}}, changer",
     "utiliserPosition": "Utiliser ma position",
-    "detecte": "{{zone}}, {{ville}} détecté",
+    "detecte": "{{lieu}} détecté",
     "positionInconnue": "Toucher pour détecter votre commune",
     "recherche": "Ville, commune ou quartier",
     "rechercheA11y": "Rechercher une zone",
@@ -332,7 +332,8 @@
   "nonCouverte": {
     "titre": "Pas encore disponible à {{ville}}",
     "titreSansVille": "Pas encore disponible ici",
-    "texte": "Nous ouvrons les villes une par une, pour que chaque liste de garde soit vérifiée. {{villes}} est disponible aujourd’hui.",
+    "texte_one": "Nous ouvrons les villes une par une, pour que chaque liste de garde soit vérifiée. {{villes}} est disponible aujourd’hui.",
+    "texte_other": "Nous ouvrons les villes une par une, pour que chaque liste de garde soit vérifiée. Disponibles aujourd’hui : {{villes}}.",
     "prevenir": "Me prévenir à l’ouverture",
     "prevenu": "C’est noté. Nous vous préviendrons à l’ouverture.",
     "autreZone": "Choisir une autre zone",

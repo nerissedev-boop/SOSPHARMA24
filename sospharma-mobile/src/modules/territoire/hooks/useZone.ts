@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 
 import { donneesOuErreur, estErreurAppel, type ZoneDetectee } from '@/commun/api';
-import { t, usePreferences, useSession, type Coordonnees, type ZoneChoisie } from '@/commun/lib';
+import { communeEtVille, t, usePreferences, useSession, type Coordonnees, type ZoneChoisie } from '@/commun/lib';
 
 import { clesTerritoire, detecterZone, lireCompteurs, lireZones } from '../api';
 
@@ -42,7 +42,7 @@ export function useZoneCourante() {
       zone?.source === 'manuelle'
         ? { latitude: zone.latitude, longitude: zone.longitude }
         : (position ?? (zone ? { latitude: zone.latitude, longitude: zone.longitude } : null));
-    const libelle = zone ? t('commun.zoneVille', { zone: zone.nom, ville: zone.villeNom }) : t('commun.aucuneZone');
+    const libelle = zone ? communeEtVille(zone.nom, zone.villeNom) : t('commun.aucuneZone');
     return { zone, point, libelle, villeId: zone?.villeId ?? null };
   }, [zone, position]);
 }

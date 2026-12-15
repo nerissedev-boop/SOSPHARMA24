@@ -33,7 +33,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   reinitialiserDemoAgent();
   useSession.setState({ position: { latitude: 5.36, longitude: -3.98 } });
-  usePreferences.setState({ mesAssurances: ASSURANCES_INITIALES });
+  usePreferences.setState({ mesAssurances: ASSURANCES_INITIALES, zone: null });
 });
 
 describe('Fiche pharmacie', () => {
@@ -131,6 +131,19 @@ describe('Fiche pharmacie', () => {
     expect(screen.getByTestId('bouton-appeler')).toBeTruthy();
   });
 
+  it('ville de l’intérieur, publiée sans position (démo : Yamoussoukro) : ni distance ni « Y aller », la ville une seule fois', async () => {
+    mockParams = { id: 'ph_0402' };
+    usePreferences.setState({
+      zone: { zoneId: 'yam-yamoussoukro', nom: 'Yamoussoukro', villeId: 'yam', villeNom: 'Yamoussoukro', latitude: 6.82, longitude: -5.28, source: 'manuelle' },
+    });
+    await rendre(<Fiche />);
+    expect(await screen.findByTestId('fiche-position-a-confirmer')).toBeTruthy();
+    expect(screen.queryByTestId('bouton-y-aller')).toBeNull();
+    expect(screen.queryByText(/km/)).toBeNull();
+    expect(screen.getAllByText('Yamoussoukro').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Yamoussoukro, Yamoussoukro')).toBeNull();
+  });
+
   it('accepte votre assurance : puce en tête de fiche, la vôtre en premier dans la liste', async () => {
     usePreferences.setState({ mesAssurances: [{ slug: 'prive-b', nom: '[Assureur privé B]' }] });
     mockParams = { id: 'ph_0155' };
@@ -188,6 +201,7 @@ describe('Message pour le chauffeur sans position', () => {
       '+225',
     );
     expect(message).toContain('Face grande gare');
+    expect(message.split('\n')).toContain('Gagnoa');
     expect(message).not.toContain('Position :');
   });
 });

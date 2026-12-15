@@ -55,7 +55,7 @@ function NonCouverte() {
             {nom ? t('nonCouverte.titre', { ville: nom }) : t('nonCouverte.titreSansVille')}
           </Texte>
           <Texte variante="corps" couleur={c.texteSecondaire}>
-            {t('nonCouverte.texte', { villes: ouvertes.join(', ') || '…' })}
+            {t('nonCouverte.texte', { villes: ouvertes.join(', ') || '…', count: Math.max(1, ouvertes.length) })}
           </Texte>
           <View style={styles.boutons}>
             <Bouton libelle={t('nonCouverte.prevenir')} icone="cloche" onPress={prevenir} />

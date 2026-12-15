@@ -305,7 +305,7 @@
     "titre": "Change area",
     "pays": "Country: {{pays}}, change",
     "utiliserPosition": "Use my location",
-    "detecte": "{{zone}}, {{ville}} detected",
+    "detecte": "{{lieu}} detected",
     "positionInconnue": "Tap to detect your commune",
     "recherche": "City, commune or neighbourhood",
     "rechercheA11y": "Search for an area",
@@ -332,7 +332,8 @@
   "nonCouverte": {
     "titre": "Not available in {{ville}} yet",
     "titreSansVille": "Not available here yet",
-    "texte": "We open cities one by one, so that every on-duty list is checked. {{villes}} is available today.",
+    "texte_one": "We open cities one by one, so that every on-duty list is checked. {{villes}} is available today.",
+    "texte_other": "We open cities one by one, so that every on-duty list is checked. Available today: {{villes}}.",
     "prevenir": "Notify me when it opens",
     "prevenu": "Noted. We will let you know when it opens.",
     "autreZone": "Choose another area",

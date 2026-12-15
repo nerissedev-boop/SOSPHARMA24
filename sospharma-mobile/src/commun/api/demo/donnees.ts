@@ -6,7 +6,8 @@
  * (Pharmacie du Centre, Pharmacie de la Paix, Grande Pharmacie...) et ne
  * correspondent à aucune officine réelle. Le numéro +225 01 23 45 67 89 est celui
  * des maquettes. Seuls les numéros d'urgence (SAMU 185, pompiers 180) sont ceux
- * indiqués par l'architecture validée pour la Côte d'Ivoire.
+ * indiqués par l'architecture validée pour la Côte d'Ivoire. Les pharmacies de Yamoussoukro portent
+ * « [Fictive] » dans leur nom.
  * Ce fichier n'est utilisé que si EXPO_PUBLIC_API_MOCK vaut 1.
  */
 import type { Assurance, NumeroUrgence, Pays, PlageHoraire, Ville } from '../schema';
@@ -67,7 +68,7 @@ export const PAYS: Pays[] = [
     devise: 'XOF',
     langues: ['fr'],
     statut: 'ouvert',
-    resume: 'Abidjan ouvert, autres villes bientôt',
+    resume: 'Abidjan et Yamoussoukro ouverts, autres villes bientôt',
     urgences: URGENCES_CI,
     // Coordonnées du support à fournir par le client : non renseignées dans la démo.
     support: { whatsapp: null, telephone: null, email: null },
@@ -113,13 +114,13 @@ export const MES_ASSURANCES_DEMO = ['mugef-ci', 'cmu'];
 export const VILLES: Ville[] = [
   { id: 'abj', pays_code: 'CI', nom: 'Abidjan', statut: 'ouverte', latitude: 5.33, longitude: -4.02, nombre_communes: 13 },
   { id: 'bke', pays_code: 'CI', nom: 'Bouaké', statut: 'bientot', latitude: 7.69, longitude: -5.03, nombre_communes: 0 },
-  { id: 'yam', pays_code: 'CI', nom: 'Yamoussoukro', statut: 'bientot', latitude: 6.82, longitude: -5.28, nombre_communes: 0 },
+  // Ville de l'intérieur : une seule commune, du même nom (comme dans l'API).
+  { id: 'yam', pays_code: 'CI', nom: 'Yamoussoukro', statut: 'ouverte', latitude: 6.82, longitude: -5.28, nombre_communes: 1 },
 ];
 
 /** Localités non couvertes, pour l'écran « zone pas encore couverte » (détection). */
 export const LOCALITES_NON_COUVERTES = [
   { nom: 'Bouaké', latitude: 7.69, longitude: -5.03 },
-  { nom: 'Yamoussoukro', latitude: 6.82, longitude: -5.28 },
   { nom: 'Korhogo', latitude: 9.46, longitude: -5.63 },
   { nom: 'San-Pédro', latitude: 4.75, longitude: -6.64 },
   { nom: 'Daloa', latitude: 6.88, longitude: -6.45 },
@@ -127,6 +128,8 @@ export const LOCALITES_NON_COUVERTES = [
 
 /** Rectangle de couverture d'Abidjan (fictif, simplifié). */
 export const CADRE_ABIDJAN = { minLat: 5.2, maxLat: 5.6, minLng: -4.35, maxLng: -3.8 };
+/** Et de Yamoussoukro. */
+export const CADRE_YAMOUSSOUKRO = { minLat: 6.7, maxLat: 6.95, minLng: -5.4, maxLng: -5.15 };
 
 type CommuneDemo = { id: string; nom: string; pharmacies: number; gardes: number; distanceKm: number; cap: number };
 
@@ -155,6 +158,31 @@ export const COMMUNES = COMMUNES_BRUTES.map((c) => ({
   ...decaler(REFERENCE, c.distanceKm * 1000, c.cap),
 }));
 
+const CENTRE_YAMOUSSOUKRO = { latitude: 6.82, longitude: -5.28 };
+
+/** L'unique commune de Yamoussoukro ; ses compteurs sont ceux des pharmacies fictives plus bas. */
+export const COMMUNES_YAMOUSSOUKRO: typeof COMMUNES = [
+  { id: 'yam-yamoussoukro', nom: 'Yamoussoukro', pharmacies: 4, gardes: 2, ...CENTRE_YAMOUSSOUKRO },
+];
+
+/** Commune et ville d'une pharmacie fictive ; ses positions se calculent depuis `centre`. */
+export type LieuDemo = {
+  commune: string;
+  commune_id: string;
+  ville: string;
+  ville_id: string;
+  centre: { latitude: number; longitude: number };
+};
+
+export const LIEU_COCODY: LieuDemo = { commune: 'Cocody', commune_id: 'abj-cocody', ville: 'Abidjan', ville_id: 'abj', centre: REFERENCE };
+const LIEU_YAMOUSSOUKRO: LieuDemo = {
+  commune: 'Yamoussoukro',
+  commune_id: 'yam-yamoussoukro',
+  ville: 'Yamoussoukro',
+  ville_id: 'yam',
+  centre: CENTRE_YAMOUSSOUKRO,
+};
+
 const semaine = (ouverture: string, fermeture: string, jours = [1, 2, 3, 4, 5, 6]): PlageHoraire[] =>
   jours.map((jour) => ({ jour, ouverture, fermeture }));
 const tousLesJours = [0, 1, 2, 3, 4, 5, 6];
@@ -176,6 +204,10 @@ export type PharmacieDemo = {
   whatsapp: boolean;
   /** Position venue d'OSM ou d'un import, pas encore relevée sur place : « ≈ 0,7 km ». */
   approximative?: boolean;
+  /** Publiée sans position (liste de l'Ordre) : « Position à confirmer », ni distance ni carte. */
+  sansPosition?: boolean;
+  /** Cocody (Abidjan) par défaut. */
+  lieu?: LieuDemo;
 };
 
 export const PHARMACIES: PharmacieDemo[] = [
@@ -360,6 +392,76 @@ export const PHARMACIES: PharmacieDemo[] = [
     note: null,
     whatsapp: true,
     approximative: true,
+  },
+];
+
+/**
+ * Yamoussoukro, pour essayer une ville de l'intérieur : deux gardes dont une sans position,
+ * une position approximative, une sans position hors garde (trouvée seulement par la recherche).
+ */
+export const PHARMACIES_YAMOUSSOUKRO: PharmacieDemo[] = [
+  {
+    id: 'ph_0401',
+    nom: '[Fictive] Pharmacie des Lacs',
+    adresse: '[Repère fictif A], Yamoussoukro',
+    distanceM: 650,
+    cap: 30,
+    h24: false,
+    horaires: semaine('08:00', '21:00'),
+    garde: '',
+    services: ['ordonnances', 'conseil'],
+    assurances: [{ slug: 'cmu' }],
+    note: null,
+    whatsapp: true,
+    lieu: LIEU_YAMOUSSOUKRO,
+  },
+  {
+    id: 'ph_0402',
+    nom: '[Fictive] Pharmacie de la Gare',
+    adresse: '[Repère fictif B], Yamoussoukro',
+    distanceM: 0,
+    cap: 0,
+    h24: false,
+    horaires: semaine('08:00', '20:00'),
+    garde: '',
+    services: ['ordonnances'],
+    assurances: [{ slug: 'cmu' }, { slug: 'mugef-ci', tp: true }],
+    note: null,
+    whatsapp: false,
+    sansPosition: true,
+    lieu: LIEU_YAMOUSSOUKRO,
+  },
+  {
+    id: 'ph_0403',
+    nom: '[Fictive] Pharmacie du Marché',
+    adresse: '[Repère fictif C], Yamoussoukro',
+    distanceM: 1400,
+    cap: 200,
+    h24: false,
+    horaires: semaine('07:30', '20:30'),
+    garde: null,
+    services: ['ordonnances', 'conseil'],
+    assurances: [{ slug: 'cmu' }],
+    note: null,
+    whatsapp: false,
+    approximative: true,
+    lieu: LIEU_YAMOUSSOUKRO,
+  },
+  {
+    id: 'ph_0404',
+    nom: '[Fictive] Pharmacie du Plateau',
+    adresse: '[Repère fictif D], Yamoussoukro',
+    distanceM: 0,
+    cap: 0,
+    h24: false,
+    horaires: semaine('08:00', '20:00'),
+    garde: null,
+    services: ['ordonnances'],
+    assurances: [],
+    note: null,
+    whatsapp: false,
+    sansPosition: true,
+    lieu: LIEU_YAMOUSSOUKRO,
   },
 ];
 

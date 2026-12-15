@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, SectionList, StyleSheet, View } from 'react-native';
 
@@ -24,7 +25,10 @@ function Communes() {
   const definirZone = usePreferences((e) => e.definirZone);
   const { zone } = useZoneCourante();
   const villes = useVilles(paysCode);
-  const ville = villes.data?.find((v) => v.id === zone?.villeId) ?? villes.data?.find((v) => v.statut === 'ouverte');
+  // ?ville=… : une autre ville ouverte, choisie dans « Autres villes ». Sinon celle de l'usager.
+  const { ville: villeDemandee } = useLocalSearchParams<{ ville?: string }>();
+  const ville =
+    villes.data?.find((v) => v.id === (villeDemandee ?? zone?.villeId)) ?? villes.data?.find((v) => v.statut === 'ouverte');
   const communes = useCommunes(ville?.id ?? null, recherche);
   const liste = useRef<SectionList<Zone, Section>>(null);
 
