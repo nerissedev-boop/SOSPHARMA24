@@ -41,6 +41,8 @@ class ImporterPharmaciesOsm extends Command
             ['Fiches importées mises à jour', $bilan['mises_a_jour']],
             ['Dont mises à jour sans toucher leur position confirmée', $bilan['positions_confirmees_gardees']],
             ['Fiches existantes rattachées', $bilan['rattachees']],
+            ['Dont fiches sans position qui reçoivent celle d\'OSM', $bilan['positions_ajoutees']],
+            ['Ignorées : plusieurs fiches sans position du même nom dans la commune', $bilan['ambigues']],
             ['Fiches vérifiées laissées telles quelles', $bilan['verifiees_intactes']],
             ['Ignorées : sans nom', $bilan['sans_nom']],
             ['Ignorées : hors des communes connues', $bilan['hors_zone']],

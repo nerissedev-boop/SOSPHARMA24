@@ -34,6 +34,9 @@ final class RapprochementListeGarde
     /** @var array<string, array{ville: int, zone: int|null}>|null */
     private ?array $sections = null;
 
+    /** @var array<int, Zone> ville → sa commune du même nom (« Bouaké » à Bouaké), rempli avec les sections */
+    private array $communesDuMemeNom = [];
+
     /** @var array<string, Collection<int, Pharmacie>> */
     private array $candidats = [];
 
@@ -61,6 +64,17 @@ final class RapprochementListeGarde
     public function section(string $nom): ?array
     {
         return $this->sections()[LectureListeGarde::cle($nom)] ?? null;
+    }
+
+    /**
+     * Commune qui porte le nom de sa ville : celle d'une ville de l'intérieur, qui n'a pas d'autre découpage.
+     * Une ligne qui nomme la ville y range la pharmacie, sans quoi l'app ne la montre dans aucune commune.
+     */
+    public function communeDuMemeNom(int $villeId): ?Zone
+    {
+        $this->sections();
+
+        return $this->communesDuMemeNom[$villeId] ?? null;
     }
 
     public function rapprocher(EntreeListeGarde $entree): PharmacieRapprochee
@@ -95,7 +109,9 @@ final class RapprochementListeGarde
             }
         }
 
-        return new PharmacieRapprochee($entree, $statut, $pharmacie, $pharmacie->ville_id ?? $section['ville'] ?? null, $pharmacie !== null ? $pharmacie->zone_id : ($section['zone'] ?? null), $methode, $alertes);
+        $zoneId = $pharmacie !== null ? $pharmacie->zone_id : ($section['zone'] ?? ($section !== null ? $this->communeDuMemeNom($section['ville'])?->id : null));
+
+        return new PharmacieRapprochee($entree, $statut, $pharmacie, $pharmacie->ville_id ?? $section['ville'] ?? null, $zoneId, $methode, $alertes);
     }
 
     /**
@@ -179,9 +195,13 @@ final class RapprochementListeGarde
         foreach (Ville::query()->where('actif', true)->get(['id', 'nom']) as $ville) {
             $sections[LectureListeGarde::cle($ville->nom)] = ['ville' => $ville->id, 'zone' => null];
         }
-        foreach (Zone::query()->where('actif', true)->where('type', TypeZone::Commune->value)->get(['id', 'nom', 'ville_id']) as $zone) {
+        foreach (Zone::query()->where('actif', true)->where('type', TypeZone::Commune->value)->get(['id', 'id_public', 'nom', 'ville_id']) as $zone) {
+            $cle = LectureListeGarde::cle($zone->nom);
+            if (($sections[$cle]['ville'] ?? null) === $zone->ville_id) {
+                $this->communesDuMemeNom[$zone->ville_id] = $zone;
+            }
             // Une ville et une commune homonymes : la ville garde la priorité.
-            $sections[LectureListeGarde::cle($zone->nom)] ??= ['ville' => $zone->ville_id, 'zone' => $zone->id];
+            $sections[$cle] ??= ['ville' => $zone->ville_id, 'zone' => $zone->id];
         }
 
         return $this->sections = $sections;

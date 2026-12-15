@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Pharmacies\Models\Pharmacie;
 use App\Modules\Pharmacies\Services\ImportPharmaciesOsm;
+use App\Modules\Territoire\Models\Zone;
 
 /*
 | Réponse Overpass fictive (out tags center) : Cocody et Plateau d'après creerAbidjan().
@@ -94,6 +95,53 @@ it('préfixe « Pharmacie » quand le nom OSM ne le dit pas, et normalise les nu
     $p = Pharmacie::query()->firstOrFail();
     expect($p->nom)->toBe('Pharmacie du Golf')
         ->and($p->telephone)->toBe('+2250708091011');
+});
+
+it('donne sa position à la fiche de la liste de garde sans position, même nom et même commune', function (): void {
+    $cocody = Zone::query()->where('nom', 'Cocody')->sole();
+    $fiche = creerPharmacie($this->ville, ['nom' => 'Pharmacie des Lagunes', 'zone_id' => $cocody->id, 'latitude' => null, 'longitude' => null, 'telephone' => '+2250707070707']);
+    $element = elementOsm(101, 'Lagunes', 5.355, -3.970, ['phone' => '+225 27 22 44 55 66']);
+
+    expect($this->import->importer([$element], simulation: true))->toMatchArray(['rattachees' => 1, 'positions_ajoutees' => 1, 'creees' => 0])
+        ->and($fiche->fresh()->osm_id)->toBeNull();
+
+    $bilan = $this->import->importer([$element]);
+    $fiche->refresh();
+
+    expect($bilan)->toMatchArray(['rattachees' => 1, 'positions_ajoutees' => 1, 'creees' => 0, 'ambigues' => 0])
+        ->and(Pharmacie::query()->count())->toBe(1)
+        ->and($fiche->osm_id)->toBe('n101')
+        ->and($fiche->nom)->toBe('Pharmacie des Lagunes')
+        ->and([$fiche->lat(), $fiche->lng()])->toBe([5.355, -3.97])
+        ->and($fiche->position_confirmee_le)->toBeNull()
+        ->and($fiche->zone_id)->toBe($cocody->id)
+        // Comme pour une fiche proche rattachée : le numéro d'OSM ne sert que si la fiche n'en a pas.
+        ->and($fiche->telephones()->pluck('numero')->all())->toBe(['+2250707070707']);
+});
+
+it('ne choisit pas entre deux fiches sans position du même nom dans la commune', function (): void {
+    $cocody = Zone::query()->where('nom', 'Cocody')->sole();
+    foreach (['Pharmacie des Lagunes', 'Grande Pharmacie des Lagunes'] as $nom) {
+        creerPharmacie($this->ville, ['nom' => $nom, 'zone_id' => $cocody->id, 'latitude' => null, 'longitude' => null]);
+    }
+
+    $bilan = $this->import->importer([elementOsm(101, 'Pharmacie des Lagunes', 5.355, -3.970)]);
+
+    expect($bilan)->toMatchArray(['ambigues' => 1, 'rattachees' => 0, 'creees' => 0])
+        ->and(Pharmacie::query()->count())->toBe(2)
+        ->and(Pharmacie::query()->whereNotNull('osm_id')->exists())->toBeFalse();
+});
+
+it('ne rattache ni une fiche sans position d\'une autre commune, ni un nom seulement approchant', function (): void {
+    $plateau = Zone::query()->where('nom', 'Plateau')->sole();
+    $cocody = Zone::query()->where('nom', 'Cocody')->sole();
+    creerPharmacie($this->ville, ['nom' => 'Pharmacie des Lagunes', 'zone_id' => $plateau->id, 'latitude' => null, 'longitude' => null]);
+    creerPharmacie($this->ville, ['nom' => 'Pharmacie des Lagunes 2', 'zone_id' => $cocody->id, 'latitude' => null, 'longitude' => null]);
+
+    $bilan = $this->import->importer([elementOsm(101, 'Pharmacie des Lagunes', 5.355, -3.970)]);
+
+    expect($bilan)->toMatchArray(['creees' => 1, 'rattachees' => 0, 'ambigues' => 0])
+        ->and(Pharmacie::query()->whereNull('latitude')->whereNull('osm_id')->count())->toBe(2);
 });
 
 it('simulation : compte sans rien écrire', function (): void {

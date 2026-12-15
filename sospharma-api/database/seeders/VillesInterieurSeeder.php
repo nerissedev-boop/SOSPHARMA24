@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Modules\Territoire\Enums\StatutVille;
+use App\Modules\Territoire\Enums\TypeZone;
 use App\Modules\Territoire\Models\Pays;
 use App\Modules\Territoire\Models\Ville;
+use App\Modules\Territoire\Models\Zone;
 use Illuminate\Database\Seeder;
 
 /**
@@ -16,7 +18,11 @@ use Illuminate\Database\Seeder;
  * Position : centre approximatif de la ville (sert au centrage de la carte, pas au calcul des distances).
  * Bayota, Diégonéfla et Hiré : à vérifier sur place.
  *
+ * Chaque ville reçoit une commune du même nom : l'app ne travaille qu'avec des communes (position détectée,
+ * liste de garde par commune). Son contour est un cercle autour du centre, en attendant le vrai.
+ *
  * Sans effet sur une ville déjà en base (même nom dans le pays) : ce qui a été réglé à la main est gardé.
+ * La commune n'est créée que si la ville n'en a encore aucune (contour importé ou saisi à la main gardé).
  * En ligne : php artisan db:seed --class=VillesInterieurSeeder --force
  */
 class VillesInterieurSeeder extends Seeder
@@ -55,17 +61,65 @@ class VillesInterieurSeeder extends Seeder
         'Yamoussoukro' => [6.827600, -5.289300],
     ];
 
+    /** Rayon du cercle qui tient lieu de commune : la ville et ses faubourgs. */
+    public const RAYON_KM = 10;
+
+    /**
+     * Villes trop proches d'une voisine pour 10 km : deux contours qui se chevauchent rendraient la commune
+     * d'une position incertaine. Bonoua et Grand-Bassam sont à 17 km l'une de l'autre, Adiaké à 23 km d'Aboisso,
+     * Dabou à 6 km du contour de Songon (Abidjan).
+     */
+    public const RAYONS_KM = [
+        'Adiaké' => 8,
+        'Bonoua' => 7,
+        'Dabou' => 5,
+        'Grand-Bassam' => 7,
+    ];
+
+    public const SOURCE_CONTOUR = 'APPROXIMATIF – cercle autour du centre, à remplacer par le vrai contour';
+
+    /** À 10 km, le bord du polygone s'écarte du cercle de 85 m au plus. */
+    private const SOMMETS = 24;
+
     public function run(): void
     {
         $pays = Pays::query()->where('code', 'CI')->firstOrFail();
 
         foreach (self::VILLES as $nom => [$latitude, $longitude]) {
-            Ville::query()->firstOrCreate(['pays_id' => $pays->id, 'nom' => $nom], [
+            $ville = Ville::query()->firstOrCreate(['pays_id' => $pays->id, 'nom' => $nom], [
                 'statut' => StatutVille::Bientot,
                 'latitude' => $latitude,
                 'longitude' => $longitude,
                 'actif' => true,
             ]);
+
+            if ($ville->zones()->where('type', TypeZone::Commune->value)->exists()) {
+                continue;
+            }
+            // Centre lu en base : il a pu être corrigé à la main depuis la création de la ville.
+            Zone::query()->create([
+                'ville_id' => $ville->id,
+                'nom' => $nom,
+                'type' => TypeZone::Commune,
+                'contour' => self::cercle((float) $ville->latitude, (float) $ville->longitude, self::RAYONS_KM[$nom] ?? self::RAYON_KM),
+                'contour_source' => self::SOURCE_CONTOUR,
+                'actif' => true,
+            ]);
         }
+    }
+
+    /** @return array{type: 'Polygon', coordinates: list<list<list<float>>>} */
+    public static function cercle(float $latitude, float $longitude, float $rayonKm): array
+    {
+        $dLat = rad2deg($rayonKm / 6371.0);
+        $dLng = $dLat / cos(deg2rad($latitude));
+        $anneau = [];
+        for ($i = 0; $i < self::SOMMETS; $i++) {
+            $angle = 2 * M_PI * $i / self::SOMMETS;
+            $anneau[] = [round($longitude + $dLng * sin($angle), 6), round($latitude + $dLat * cos($angle), 6)];
+        }
+        $anneau[] = $anneau[0];
+
+        return ['type' => 'Polygon', 'coordinates' => [$anneau]];
     }
 }

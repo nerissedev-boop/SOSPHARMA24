@@ -92,7 +92,10 @@ it('met chaque pharmacie de garde dans le brouillon de sa ville et signale les v
     expect($bilan['creees'])->toBe(3)
         ->and($bilan['erreurs'])->toBe(2)
         ->and(collect($bilan['tours'])->pluck('ville')->all())->toBe(['Abidjan', 'Bouaké', 'Korhogo', 'San-Pédro'])
-        ->and($lignes[2]['action'])->toBe('inchangee')
+        // Fiche sans commune : la liste la range dans la commune Bouaké, ce qui manquait.
+        ->and($lignes[2]['action'])->toBe('mettre_a_jour')
+        ->and($lignes[2]['changements'])->toBe(['zone'])
+        ->and($lignes[2]['avant']['zone'])->toBeNull()
         ->and($lignes[2]['pharmacie']['id'])->toBe($this->cite->id_public)
         ->and($lignes[3]['ville'])->toBe('Korhogo')
         ->and($lignes[3]['valeurs']['commune'])->toBe('Korhogo')
@@ -106,7 +109,8 @@ it('met chaque pharmacie de garde dans le brouillon de sa ville et signale les v
     $korhogo = Pharmacie::query()->where('nom', 'Pharmacie Principale')->firstOrFail();
     $songon = Pharmacie::query()->where('nom', 'Pharmacie de Songon')->firstOrFail();
     expect($korhogo->ville->nom)->toBe('Korhogo')
-        ->and($korhogo->zone_id)->toBeNull()
+        ->and($korhogo->zone->nom)->toBe('Korhogo')
+        ->and($this->cite->fresh()->zone->nom)->toBe('Bouaké')
         ->and($songon->ville_id)->toBe($this->abidjan->id)
         ->and($songon->zone_id)->toBe(Zone::query()->where('nom', 'Songon')->value('id'))
         ->and(Pharmacie::query()->where('nom', 'Pharmacie du Fleuve')->exists())->toBeFalse();
@@ -127,6 +131,21 @@ it('laisse de côté les lignes retirées, sans brouillon pour une ville qui n\'
         ->and($lignes[5]['action'])->toBe('retiree')
         ->and(collect($bilan['tours'])->pluck('ville')->all())->toBe(['Abidjan', 'Bouaké', 'San-Pédro'])
         ->and(Pharmacie::query()->where('nom', 'Pharmacie Principale')->exists())->toBeFalse();
+});
+
+it('range dans la commune de sa ville la pharmacie créée par la liste en texte collé', function (): void {
+    $texte = "TOUR DE GARDE DU MOIS DE DECEMBRE 2026\n"
+        ."SEMAINE DU SAMEDI 12 AU VENDREDI 18 DECEMBRE 2026\n"
+        ."BOUAKE PHCIE DU MARCHE / M. KONE - TEL. 27 31 63 00 00 / FACE AU GRAND MARCHE\n";
+
+    $this->postJson('/api/v1/admin/listes-garde/import', ['texte' => $texte])
+        ->assertCreated()
+        ->assertJsonPath('data.fiches_creees', 1);
+
+    $marche = Pharmacie::query()->where('telephone', '+2252731630000')->sole();
+    expect($marche->ville_id)->toBe($this->bouake->id)
+        ->and($marche->zone->nom)->toBe('Bouaké')
+        ->and($marche->aUnePosition())->toBeFalse();
 });
 
 it('exige la colonne commune quand aucune ville n\'est choisie', function (): void {

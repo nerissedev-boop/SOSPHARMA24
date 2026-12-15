@@ -9,6 +9,7 @@ use App\Commun\Erreurs\CodeErreur;
 use App\Commun\FournisseurModule;
 use App\Commun\Http\ApiResponse;
 use App\Modules\Pharmacies\Console\ImporterPharmaciesOsm;
+use App\Modules\Pharmacies\Console\RattacherCommuneUnique;
 use App\Modules\Pharmacies\Contrats\EditionFichesPharmacies;
 use App\Modules\Pharmacies\Contrats\SourcePeriodesGarde;
 use App\Modules\Pharmacies\Models\Pharmacie;
@@ -57,7 +58,7 @@ class PharmaciesServiceProvider extends FournisseurModule
             )));
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ImporterPharmaciesOsm::class]);
+            $this->commands([ImporterPharmaciesOsm::class, RattacherCommuneUnique::class]);
         }
     }
 }

@@ -77,7 +77,8 @@ final class ImportListeGardeCsv
 
     /**
      * Liste de plusieurs villes (celle de l'intérieur) : la colonne `commune` désigne pour chaque ligne une ville en base
-     * (« Bouaké ») ou une commune (« Songon », rattachée à sa ville). Les lignes de chaque ville passent dans l'import
+     * (« Bouaké », rangée dans la commune Bouaké si la ville en a une) ou une commune (« Songon », rattachée à sa ville).
+     * Les lignes de chaque ville passent dans l'import
      * des pharmacies de cette ville, et chaque ville reçoit son brouillon pour la période. Une ligne dont la ville est
      * vide ou inconnue est en erreur ; une ville sans aucune pharmacie retenue n'a pas de brouillon.
      *
@@ -107,9 +108,9 @@ final class ImportListeGardeCsv
 
                 continue;
             }
-            // Ville nommée dans la colonne commune : ce n'est pas une commune de cette ville.
+            // Ville nommée dans la colonne commune : sa commune du même nom (ville de l'intérieur), sinon aucune.
             if ($section['zone'] === null) {
-                $ligne['valeurs']['commune'] = '';
+                $ligne['valeurs']['commune'] = $this->rapprochement->communeDuMemeNom($section['ville'])?->id_public ?? '';
             }
             $parVille[$section['ville']][] = $ligne;
         }

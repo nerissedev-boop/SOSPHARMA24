@@ -17,7 +17,8 @@ use Illuminate\Support\Str;
  * « pas encore vérifiées » (verifiee_le nul) jusqu'au passage d'un agent ou du pharmacien.
  *
  * Relançable : un élément déjà importé (osm_id) n'est mis à jour que tant que la fiche n'est pas
- * vérifiée ; une fiche existante proche et de même nom est rattachée au lieu d'être dupliquée.
+ * vérifiée ; une fiche existante proche et de même nom est rattachée au lieu d'être dupliquée, comme une fiche
+ * sans position au même nom dans la même commune (s'il y en a plusieurs, rien n'est rattaché ni créé).
  */
 final class ImportPharmaciesOsm
 {
@@ -36,11 +37,11 @@ final class ImportPharmaciesOsm
 
     /**
      * @param  list<array<string, mixed>>  $elements  éléments Overpass (type, id, lat/lon ou center, tags)
-     * @return array{creees: int, mises_a_jour: int, rattachees: int, verifiees_intactes: int, positions_confirmees_gardees: int, sans_nom: int, hors_zone: int}
+     * @return array{creees: int, mises_a_jour: int, rattachees: int, positions_ajoutees: int, ambigues: int, verifiees_intactes: int, positions_confirmees_gardees: int, sans_nom: int, hors_zone: int}
      */
     public function importer(array $elements, bool $simulation = false): array
     {
-        $bilan = ['creees' => 0, 'mises_a_jour' => 0, 'rattachees' => 0, 'verifiees_intactes' => 0, 'positions_confirmees_gardees' => 0, 'sans_nom' => 0, 'hors_zone' => 0];
+        $bilan = ['creees' => 0, 'mises_a_jour' => 0, 'rattachees' => 0, 'positions_ajoutees' => 0, 'ambigues' => 0, 'verifiees_intactes' => 0, 'positions_confirmees_gardees' => 0, 'sans_nom' => 0, 'hors_zone' => 0];
 
         foreach ($elements as $element) {
             $tags = (array) ($element['tags'] ?? []);
@@ -99,6 +100,24 @@ final class ImportPharmaciesOsm
                 if (! $simulation) {
                     // Une fiche saisie par l'équipe garde son nom et sa position : on complète seulement les vides.
                     $this->enregistrer($doublon, ['osm_id' => $osmId] + $this->seulementVides($doublon, $complements));
+                }
+
+                continue;
+            }
+
+            // Fiche de la liste de garde sans position (villes de l'intérieur) : même nom dans la même commune.
+            $sansPosition = $this->sansPositionMemeNom($nom, $zone->commune->id);
+            if ($sansPosition === false) {
+                $bilan['ambigues']++;
+
+                continue;
+            }
+            if ($sansPosition !== null) {
+                $bilan['rattachees']++;
+                $bilan['positions_ajoutees']++;
+                if (! $simulation) {
+                    $positionOsm = $sansPosition->position_confirmee_le === null ? ['latitude' => $position[0], 'longitude' => $position[1]] : [];
+                    $this->enregistrer($sansPosition, ['osm_id' => $osmId] + $positionOsm + $this->seulementVides($sansPosition, $complements));
                 }
 
                 continue;
@@ -223,6 +242,36 @@ final class ImportPharmaciesOsm
             ->get()
             ->first(fn (Pharmacie $p): bool => Distance::metres($lat, $lng, (float) $p->lat(), (float) $p->lng()) <= self::RAYON_DOUBLON_M
                 && ($cle === '' || $this->cleNom($p->nom) === '' || str_contains($this->cleNom($p->nom), $cle) || str_contains($cle, $this->cleNom($p->nom))));
+    }
+
+    /**
+     * Fiche sans position ni osm_id de la commune, au nom normalisé identique (pas seulement contenu : sans position,
+     * le nom est le seul indice). Les actives d'abord, comme l'import CSV (décision 62).
+     *
+     * @return Pharmacie|false|null false : plusieurs fiches possibles, on ne choisit pas
+     */
+    private function sansPositionMemeNom(string $nom, int $communeId): Pharmacie|false|null
+    {
+        $cle = $this->cleNom($nom);
+        if ($cle === '') {
+            return null;
+        }
+        $memeNom = Pharmacie::query()
+            ->whereNull('osm_id')
+            ->whereNull('latitude')
+            ->where('zone_id', $communeId)
+            ->get()
+            ->filter(fn (Pharmacie $p): bool => $this->cleNom($p->nom) === $cle);
+        $actives = $memeNom->where('actif', true);
+        if ($actives->isNotEmpty()) {
+            $memeNom = $actives;
+        }
+
+        return match ($memeNom->count()) {
+            0 => null,
+            1 => $memeNom->first(),
+            default => false,
+        };
     }
 
     /** « Grande Pharmacie de l'Étoile » → « etoile » : on compare les noms sans les mots communs. */
