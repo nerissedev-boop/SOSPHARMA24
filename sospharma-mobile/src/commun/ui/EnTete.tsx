@@ -60,7 +60,15 @@ export function EnTete({
         </View>
       ) : null}
       <View style={[styles.titre, centre && styles.titreCentre]} pointerEvents="none">
-        <Texte variante={varianteTitre} couleur={teinte} titre numberOfLines={1} aligne={centre ? 'center' : 'left'}>
+        {/* Le titre cède la place (points de suspension) pour que le compteur reste lisible. */}
+        <Texte
+          variante={varianteTitre}
+          couleur={teinte}
+          titre
+          numberOfLines={1}
+          aligne={centre ? 'center' : 'left'}
+          style={styles.texteTitre}
+        >
           {titre}
         </Texte>
         {apresTitre}
@@ -75,5 +83,6 @@ const styles = StyleSheet.create({
   retour: { marginLeft: -10 },
   logo: { marginRight: 4 },
   titre: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  texteTitre: { flexShrink: 1 },
   titreCentre: { position: 'absolute', left: 0, right: 0, justifyContent: 'center' },
 });
