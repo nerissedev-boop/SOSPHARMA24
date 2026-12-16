@@ -65,6 +65,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/gardes/fiche-tour').then((m) => m.FicheTour),
       },
       {
+        path: 'villes',
+        canActivate: [adminSeulement],
+        title: 'Villes · SOS Pharma 24',
+        loadComponent: () => import('./pages/villes/villes').then((m) => m.Villes),
+      },
+      {
         path: 'signalements',
         title: 'Signalements · SOS Pharma 24',
         loadComponent: () =>

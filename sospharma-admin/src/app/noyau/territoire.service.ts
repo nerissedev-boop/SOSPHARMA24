@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
-import { Pays, Ville } from './types';
+import { Pays, StatutVille, Ville, VilleAdmin } from './types';
 
 /** Villes de tous les pays, lues une fois par les routes publiques, pour remplir les filtres. */
 @Injectable({ providedIn: 'root' })
@@ -23,5 +23,28 @@ export class TerritoireService {
       }
     })();
     return this.charge;
+  }
+
+  /** Villes d'un pays avec leurs indicateurs (écran Villes, admin seulement). */
+  async villesAdmin(pays: string): Promise<VilleAdmin[]> {
+    // 100 par page (le maximum de l'API) ; au-delà, on lit les pages suivantes plutôt que de couper.
+    const villes: VilleAdmin[] = [];
+    for (let page = 1; ; page++) {
+      const reponse = await firstValueFrom(
+        this.api.page<VilleAdmin>('admin/villes', {
+          'filter[pays]': pays,
+          per_page: 100,
+          sort: 'nom',
+          page,
+        }),
+      );
+      villes.push(...reponse.donnees);
+      if (page >= reponse.pagination.last_page) return villes;
+    }
+  }
+
+  /** Les indicateurs peuvent manquer dans la réponse : on garde alors ceux de la liste. */
+  changerStatut(id: string, statut: StatutVille): Promise<Partial<VilleAdmin>> {
+    return firstValueFrom(this.api.patch<Partial<VilleAdmin>>(`admin/villes/${id}`, { statut }));
   }
 }

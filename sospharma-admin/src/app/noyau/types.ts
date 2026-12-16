@@ -201,6 +201,28 @@ export interface Ville {
   nom: string;
 }
 
+/** L'app ne propose que les villes ouvertes ; une ville « bientôt » y est annoncée sans pharmacies. */
+export type StatutVille = 'ouverte' | 'bientot';
+
+export interface IndicateursVille {
+  communes: number;
+  pharmacies: number;
+  pharmacies_sans_position: number;
+  tour_en_cours: { id: string; debut: string; fin: string; pharmacies: number } | null;
+  prochain_tour: { id: string; debut: string; fin: string } | null;
+  tours_non_publies: number;
+  utilisateurs: { installations: number; actifs_7_jours: number; actifs_30_jours: number };
+}
+
+/** GET admin/villes : la ville et de quoi juger si elle est prête à ouvrir. */
+export interface VilleAdmin extends Ville {
+  statut: StatutVille;
+  pays: string | null;
+  centre: { lat: number; lng: number };
+  actif: boolean;
+  indicateurs: IndicateursVille;
+}
+
 export interface LigneImportPharmacie {
   ligne: number;
   nom: string;

@@ -169,6 +169,8 @@ export class ListeTours implements OnInit {
   protected readonly territoire = inject(TerritoireService);
 
   readonly statut$ = input<string>(undefined, { alias: 'statut' });
+  /** Ville choisie dans l'adresse (lien « N tours à publier » de l'écran Villes). */
+  readonly ville$ = input<string>(undefined, { alias: 'ville' });
 
   protected ville = '';
   protected statutFiltre = '';
@@ -187,6 +189,7 @@ export class ListeTours implements OnInit {
 
   ngOnInit(): void {
     this.statutFiltre = this.statut$() ?? '';
+    this.ville = this.ville$() ?? '';
     this.nouvelleVille = this.session.compte()?.ville?.id ?? '';
     void this.territoire.charger();
     void this.charger(1);
