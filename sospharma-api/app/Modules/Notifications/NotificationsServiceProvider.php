@@ -12,7 +12,9 @@ use App\Modules\Notifications\Http\Middleware\IdentifierAppareil;
 use App\Modules\Notifications\Http\Middleware\IdentifierAppareilOptionnel;
 use App\Modules\Notifications\Listeners\NotifierPropositionTraitee;
 use App\Modules\Notifications\Listeners\ProgrammerNotificationGarde;
+use App\Modules\Notifications\Services\StatistiquesUtilisateurs;
 use App\Modules\Releves\Events\PropositionTraitee;
+use App\Modules\Territoire\Contrats\UtilisateursVilles;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
@@ -21,6 +23,12 @@ use Illuminate\Support\Facades\RateLimiter;
 
 class NotificationsServiceProvider extends FournisseurModule
 {
+    public function register(): void
+    {
+        // Le tableau des villes (Territoire) montre les téléphones qui suivent chaque ville.
+        $this->app->bind(UtilisateursVilles::class, StatistiquesUtilisateurs::class);
+    }
+
     protected function demarrer(): void
     {
         /** @var Router $router */

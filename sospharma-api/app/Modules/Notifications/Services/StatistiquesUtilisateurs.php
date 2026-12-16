@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Notifications\Services;
 
+use App\Modules\Territoire\Contrats\UtilisateursVilles;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Query\Builder;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  * Comptage anonyme des téléphones : installations (table appareils) et actifs (activite_appareils,
  * un jour d'utilisation par ligne). Une réinstallation compte comme une nouvelle installation.
  */
-final class StatistiquesUtilisateurs
+final class StatistiquesUtilisateurs implements UtilisateursVilles
 {
     public const PAR_JOUR = 'jour';
 
@@ -138,6 +139,46 @@ final class StatistiquesUtilisateurs
         }
 
         return ['CASE '.str_repeat("WHEN {$condition} THEN ? ", count($periodes)).'END', $liaisons];
+    }
+
+    /**
+     * Les mêmes totaux, pour toutes les villes à la fois (tableau des villes du back-office) :
+     * une requête pour les installations, une pour les actifs sur 7 et 30 jours.
+     */
+    public function utilisateursParVille(array $villeIds, CarbonImmutable $jour): array
+    {
+        $resultat = array_fill_keys($villeIds, ['installations' => 0, 'actifs_7_jours' => 0, 'actifs_30_jours' => 0]);
+        if ($villeIds === []) {
+            return $resultat;
+        }
+
+        $installations = DB::table('appareils')
+            ->whereIn('ville_id', $villeIds)
+            ->where('created_at', '<', $jour->addDay()->toDateTimeString())
+            ->selectRaw('ville_id, COUNT(*) AS n')
+            ->groupBy('ville_id')
+            ->pluck('n', 'ville_id');
+        foreach ($installations as $villeId => $n) {
+            $resultat[(int) $villeId]['installations'] = (int) $n;
+        }
+
+        // COUNT(DISTINCT CASE …) : les deux fenêtres en une lecture, portable MySQL et SQLite.
+        $actifs = DB::table('activite_appareils as a')
+            ->join('appareils as ap', 'ap.id', '=', 'a.appareil_id')
+            ->whereIn('ap.ville_id', $villeIds)
+            ->whereBetween('a.jour', [$jour->subDays(29)->toDateString(), $jour->toDateString()])
+            ->selectRaw(
+                'ap.ville_id AS ville_id, COUNT(DISTINCT a.appareil_id) AS actifs_30, COUNT(DISTINCT CASE WHEN a.jour >= ? THEN a.appareil_id END) AS actifs_7',
+                [$jour->subDays(6)->toDateString()],
+            )
+            ->groupBy('ap.ville_id')
+            ->get();
+        foreach ($actifs as $ligne) {
+            $resultat[(int) $ligne->ville_id]['actifs_7_jours'] = (int) $ligne->actifs_7;
+            $resultat[(int) $ligne->ville_id]['actifs_30_jours'] = (int) $ligne->actifs_30;
+        }
+
+        return $resultat;
     }
 
     private function actifs(?int $villeId, CarbonImmutable $du, CarbonImmutable $au): int

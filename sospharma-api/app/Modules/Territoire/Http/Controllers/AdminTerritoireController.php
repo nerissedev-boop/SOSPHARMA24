@@ -15,12 +15,15 @@ use App\Modules\Territoire\Http\Requests\EnregistrerVilleRequest;
 use App\Modules\Territoire\Http\Requests\EnregistrerZoneRequest;
 use App\Modules\Territoire\Http\Requests\ImporterZonesRequest;
 use App\Modules\Territoire\Http\Resources\PaysResource;
+use App\Modules\Territoire\Http\Resources\VilleAdminResource;
 use App\Modules\Territoire\Http\Resources\VilleResource;
 use App\Modules\Territoire\Http\Resources\ZoneAdminResource;
 use App\Modules\Territoire\Models\Pays;
 use App\Modules\Territoire\Models\Ville;
 use App\Modules\Territoire\Models\Zone;
+use App\Modules\Territoire\Services\GestionVilles;
 use App\Modules\Territoire\Services\ImportZones;
+use App\Modules\Territoire\Services\IndicateursVilles;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -58,7 +61,8 @@ class AdminTerritoireController extends Controller
 
     // ---- Villes (admin) ----
 
-    public function listerVilles(Request $request): JsonResponse
+    /** Tableau des villes : chaque ligne porte ses indicateurs, pour décider de l'ouvrir. */
+    public function listerVilles(Request $request, IndicateursVilles $indicateurs): JsonResponse
     {
         $p = ParametresListe::depuis($request, ['pays', 'statut', 'actif'], ['nom' => 'nom'], triParDefaut: ['nom', 'asc']);
         $statut = $p->filtreParmi('statut', array_column(StatutVille::cases(), 'value'));
@@ -68,7 +72,11 @@ class AdminTerritoireController extends Controller
             ->when($statut !== null, fn ($r) => $r->where('statut', $statut))
             ->when($p->filtreBooleen('actif') !== null, fn ($r) => $r->where('actif', $p->filtreBooleen('actif')));
 
-        return ApiResponse::paginated($p->trier($requete)->paginate($p->parPage, ['*'], 'page', $p->page), VilleResource::class);
+        $page = $p->trier($requete)->paginate($p->parPage, ['*'], 'page', $p->page);
+        $parVille = $indicateurs->pour($page->getCollection()->modelKeys());
+        $page->through(fn (Ville $ville): VilleAdminResource => new VilleAdminResource($ville, $parVille[$ville->id]));
+
+        return ApiResponse::paginated($page);
     }
 
     public function creerVille(EnregistrerVilleRequest $request): JsonResponse
@@ -80,9 +88,9 @@ class AdminTerritoireController extends Controller
         return ApiResponse::created(new VilleResource(Ville::query()->create($donnees)->load('pays')));
     }
 
-    public function modifierVille(EnregistrerVilleRequest $request, Ville $ville): JsonResponse
+    public function modifierVille(EnregistrerVilleRequest $request, Ville $ville, GestionVilles $gestion): JsonResponse
     {
-        $ville->update($request->validated());
+        $gestion->modifier($ville, $request->validated(), $request->compte());
 
         return ApiResponse::ok(new VilleResource($ville->load('pays')));
     }

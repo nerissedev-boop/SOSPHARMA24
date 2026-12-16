@@ -15,10 +15,12 @@ use App\Modules\Pharmacies\Contrats\SourcePeriodesGarde;
 use App\Modules\Pharmacies\Models\Pharmacie;
 use App\Modules\Pharmacies\Policies\PharmaciePolicy;
 use App\Modules\Pharmacies\Services\AucuneGarde;
+use App\Modules\Pharmacies\Services\CompteursParVille;
 use App\Modules\Pharmacies\Services\CompteursParZone;
 use App\Modules\Pharmacies\Services\EditionFichesEloquent;
 use App\Modules\Pharmacies\Services\PharmaciesDuCompte;
 use App\Modules\Pharmacies\Services\StatutPharmacie;
+use App\Modules\Territoire\Contrats\CompteurPharmaciesVilles;
 use App\Modules\Territoire\Contrats\CompteurZones;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -33,6 +35,7 @@ class PharmaciesServiceProvider extends FournisseurModule
         // Remplacé par le module Gardes s'il est chargé.
         $this->app->bindIf(SourcePeriodesGarde::class, AucuneGarde::class);
         $this->app->bind(CompteurZones::class, CompteursParZone::class);
+        $this->app->bind(CompteurPharmaciesVilles::class, CompteursParVille::class);
         $this->app->bind(RattachementsCompte::class, PharmaciesDuCompte::class);
         // Partie publique pour le module Relevés (création et mise à jour des fiches à la validation).
         $this->app->bind(EditionFichesPharmacies::class, EditionFichesEloquent::class);

@@ -17,7 +17,10 @@ class EnregistrerVilleRequest extends RequeteApi
         return [
             'pays' => [$this->isMethod('post') ? 'required' : 'prohibited', 'string', Rule::exists('pays', 'code')],
             'nom' => [$requis, 'string', 'max:100'],
-            'statut' => [$requis, Rule::enum(StatutVille::class)],
+            // Une ville naît « bientôt » : on l'ouvre ensuite par PATCH, qui vérifie qu'elle a des pharmacies.
+            'statut' => $this->isMethod('post')
+                ? ['required', Rule::in([StatutVille::Bientot->value])]
+                : ['sometimes', Rule::enum(StatutVille::class)],
             'latitude' => [$requis, 'numeric', 'between:-90,90'],
             'longitude' => [$requis, 'numeric', 'between:-180,180'],
             'actif' => ['sometimes', 'boolean'],
