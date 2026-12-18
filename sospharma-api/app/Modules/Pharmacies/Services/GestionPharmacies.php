@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Pharmacies\Services;
 
+use App\Commun\Erreurs\ActionInterdite;
 use App\Commun\Erreurs\DonneesInvalides;
 use App\Modules\Pharmacies\Enums\OrigineTelephone;
 use App\Modules\Pharmacies\Models\Pharmacie;
@@ -34,12 +35,20 @@ final class GestionPharmacies
         });
     }
 
-    /** @param array<string, mixed> $donnees validées */
-    public function modifier(Pharmacie $pharmacie, array $donnees): Pharmacie
+    /**
+     * @param  array<string, mixed>  $donnees  validées
+     * @param  int|null  $villeImposee  ville que la fiche ne doit pas quitter (éditeur de ville) : un changement
+     *                                  de ville, de commune ou de position qui l'emmène ailleurs est refusé.
+     *                                  Null pour un admin et pour l'import.
+     */
+    public function modifier(Pharmacie $pharmacie, array $donnees, ?int $villeImposee = null): Pharmacie
     {
         $attributs = $this->attributs($donnees);
         if (array_intersect(array_keys($donnees), ['ville', 'zone', 'latitude', 'longitude']) !== []) {
             $attributs += $this->localiser($donnees + ['latitude' => $pharmacie->lat(), 'longitude' => $pharmacie->lng()], $pharmacie);
+            if ($villeImposee !== null && $attributs['ville_id'] !== $villeImposee) {
+                throw new ActionInterdite('Cette fiche ne peut pas quitter votre ville. Demandez à un administrateur de la déplacer.');
+            }
         }
         if (($attributs['position_confirmee_le'] ?? null) !== null && ($donnees['latitude'] ?? $pharmacie->latitude) === null) {
             throw new DonneesInvalides('', ['position_confirmee' => ['Renseignez la position avant de la confirmer.']]);

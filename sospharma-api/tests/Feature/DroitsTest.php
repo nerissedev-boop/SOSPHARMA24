@@ -83,3 +83,48 @@ it('connecte un compte et renvoie un jeton', function (): void {
     $this->postJson('/api/v1/auth/connexion', ['email' => 'admin@sospharma.test', 'password' => 'faux'])
         ->assertStatus(422)->assertJsonPath('error.details.email.0', 'E-mail ou mot de passe incorrect.');
 });
+
+describe('déplacement d\'une fiche par un éditeur de ville', function (): void {
+    beforeEach(function (): void {
+        creerZone($this->autreVille, 'Habitat', [6.800, 6.850, -5.300, -5.250]);
+        $this->fiche = creerPharmacie($this->abidjan, ['latitude' => 5.350000, 'longitude' => -3.970000]);
+    });
+
+    it('refuse de faire passer la fiche dans une autre ville', function (): void {
+        Sanctum::actingAs(creerCompte(Role::EditeurVille, $this->abidjan));
+
+        $this->patchJson('/api/v1/admin/pharmacies/'.$this->fiche->id_public, ['ville' => $this->autreVille->id_public])
+            ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+
+        expect($this->fiche->fresh()->ville_id)->toBe($this->abidjan->id);
+    });
+
+    it('refuse une position qui tombe dans une commune d\'une autre ville', function (): void {
+        Sanctum::actingAs(creerCompte(Role::EditeurVille, $this->abidjan));
+
+        $this->patchJson('/api/v1/admin/pharmacies/'.$this->fiche->id_public, ['latitude' => 6.820000, 'longitude' => -5.270000])
+            ->assertForbidden();
+
+        $fiche = $this->fiche->fresh();
+        expect($fiche->ville_id)->toBe($this->abidjan->id)
+            ->and((float) $fiche->latitude)->toBe(5.35);
+    });
+
+    it('accepte une nouvelle position dans sa ville', function (): void {
+        Sanctum::actingAs(creerCompte(Role::EditeurVille, $this->abidjan));
+
+        $this->patchJson('/api/v1/admin/pharmacies/'.$this->fiche->id_public, ['latitude' => 5.320000, 'longitude' => -4.020000])
+            ->assertOk();
+
+        expect($this->fiche->fresh()->ville_id)->toBe($this->abidjan->id);
+    });
+
+    it('laisse un admin déplacer la fiche', function (): void {
+        Sanctum::actingAs(creerCompte(Role::Admin));
+
+        $this->patchJson('/api/v1/admin/pharmacies/'.$this->fiche->id_public, ['latitude' => 6.820000, 'longitude' => -5.270000])
+            ->assertOk();
+
+        expect($this->fiche->fresh()->ville_id)->toBe($this->autreVille->id);
+    });
+});

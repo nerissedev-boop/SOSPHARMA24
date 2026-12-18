@@ -93,7 +93,9 @@ class AdminPharmacieController extends Controller
     public function update(EnregistrerPharmacieRequest $request, Pharmacie $pharmacie): JsonResponse
     {
         Gate::authorize('update', $pharmacie);
-        $this->gestion->modifier($pharmacie, $request->validated());
+        $compte = $request->compte();
+        $villeImposee = $compte !== null && ! $compte->estAdmin() ? $compte->villeId() : null;
+        $this->gestion->modifier($pharmacie, $request->validated(), $villeImposee);
         $this->journaliserPosition($request, $pharmacie);
 
         return ApiResponse::ok(new PharmacieAdminResource($pharmacie));
