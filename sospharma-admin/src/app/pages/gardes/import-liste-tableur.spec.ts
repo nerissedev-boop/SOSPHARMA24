@@ -8,7 +8,12 @@ import { provideRouter } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { TerritoireService } from '../../noyau/territoire.service';
 import { BilanListeGardeTableur, LigneImportPharmacie, TourListeGarde } from '../../noyau/types';
-import { ImportListeTableur, PLUSIEURS_VILLES, semaineDeGarde } from './import-liste-tableur';
+import {
+  ImportListeTableur,
+  PLUSIEURS_VILLES,
+  periodeDuNom,
+  semaineDeGarde,
+} from './import-liste-tableur';
 
 registerLocaleData(localeFr);
 
@@ -324,5 +329,116 @@ describe('semaineDeGarde', () => {
       premierJour: '2026-10-31',
       dernierJour: '2026-11-06',
     });
+  });
+});
+
+describe('periodeDuNom', () => {
+  const aujourdhui = new Date(2026, 11, 19);
+
+  it('lit la période du fichier de l’intérieur importé le 14 décembre', () => {
+    expect(periodeDuNom('pharmacies_interieur_12-18_decembre_2026.csv', aujourdhui)).toEqual({
+      premierJour: '2026-12-12',
+      dernierJour: '2026-12-18',
+    });
+  });
+
+  it('accepte « du … au … », les accents et l’année manquante', () => {
+    expect(periodeDuNom('Garde du 19 au 25 Décembre.csv', aujourdhui)).toEqual({
+      premierJour: '2026-12-19',
+      dernierJour: '2026-12-25',
+    });
+  });
+
+  it('met le premier jour dans le mois d’avant quand la semaine change de mois', () => {
+    expect(periodeDuNom('garde_26-01_janvier_2027.csv', aujourdhui)).toEqual({
+      premierJour: '2026-12-26',
+      dernierJour: '2027-01-01',
+    });
+  });
+
+  it('ne devine rien sans mois, ni pour un jour qui n’existe pas', () => {
+    expect(periodeDuNom('garde-semaine.csv', aujourdhui)).toBeNull();
+    expect(periodeDuNom('liste_2026-12-19.csv', aujourdhui)).toBeNull();
+    expect(periodeDuNom('garde_25-31_avril.csv', aujourdhui)).toBeNull();
+  });
+});
+
+describe('ImportListeTableur, dates et nom du fichier', () => {
+  let fixture: ComponentFixture<ImportListeTableur>;
+  const texte = () => (fixture.nativeElement as HTMLElement).textContent!.replace(/\s+/g, ' ');
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 19, 10));
+    TestBed.configureTestingModule({
+      imports: [ImportListeTableur],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: LOCALE_ID, useValue: 'fr' },
+        {
+          provide: TerritoireService,
+          useValue: {
+            villes: signal([{ id: 'vi_abidjan', nom: 'Abidjan' }]),
+            charger: () => Promise.resolve(),
+          },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(ImportListeTableur);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  async function choisirFichier(nom: string): Promise<void> {
+    const entree = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[type=file]',
+    )!;
+    Object.defineProperty(entree, 'files', {
+      value: [new File(['nom\n'], nom)],
+      configurable: true,
+    });
+    entree.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  it('reprend les dates du nom et prévient quand la période est terminée', async () => {
+    await choisirFichier('pharmacies_interieur_12-18_decembre_2026.csv');
+    const page = fixture.componentInstance;
+
+    expect([page['premierJour'], page['dernierJour']]).toEqual(['2026-12-12', '2026-12-18']);
+    expect(texte()).toContain('Dates reprises du nom du fichier.');
+    expect(texte()).toContain('Cette période est déjà terminée');
+  });
+
+  it('signale en ocre des dates changées à la main qui ne suivent plus le nom', async () => {
+    await choisirFichier('garde_19-25_decembre_2026.csv');
+    expect(texte()).not.toContain('déjà terminée');
+
+    fixture.componentInstance['premierJour'] = '2026-12-26';
+    fixture.componentInstance['dernierJour'] = '2027-01-01';
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+
+    const alerte = [...(fixture.nativeElement as HTMLElement).querySelectorAll('p')].find((p) =>
+      p.textContent?.includes('Le nom du fichier indique'),
+    )!;
+    expect(alerte.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Le nom du fichier indique du samedi 19 décembre au vendredi 25 décembre. Vérifiez le premier et le dernier jour.',
+    );
+    expect(alerte.className).toContain('text-ocre');
+  });
+
+  it('garde la semaine proposée quand le nom ne donne pas de période', async () => {
+    await choisirFichier('garde-semaine.csv');
+    expect(fixture.componentInstance['premierJour']).toBe('2026-12-19');
+    expect(texte()).not.toContain('Dates reprises');
   });
 });

@@ -55,6 +55,47 @@ export function semaineDeGarde(aujourdhui: Date): { premierJour: string; dernier
   };
 }
 
+const MOIS = [
+  'janvier',
+  'fevrier',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'aout',
+  'septembre',
+  'octobre',
+  'novembre',
+  'decembre',
+];
+
+/**
+ * Période écrite dans le nom du fichier, comme « pharmacies_interieur_12-18_decembre_2026.csv » ou
+ * « garde du 26 au 1 janvier » (le premier jour est alors dans le mois d'avant). Sans année, celle d'aujourd'hui.
+ * Le 14 déc. 2026, la liste du 12 au 18 a été importée sur la semaine proposée par défaut (19 au 25) : ce nom
+ * sert désormais à remplir les dates et à prévenir quand elles ne lui correspondent pas.
+ */
+export function periodeDuNom(
+  nom: string,
+  aujourdhui: Date,
+): { premierJour: string; dernierJour: string } | null {
+  const simple = nom.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const trouve = new RegExp(
+    `(\\d{1,2})\\s*(?:-|_|au|a)\\s*(\\d{1,2})[\\s_-]*(${MOIS.join('|')})(?:[\\s_-]*(\\d{4}))?`,
+  ).exec(simple);
+  if (!trouve) return null;
+
+  const [, j1, j2, mois, annee] = trouve;
+  const a = annee ? Number(annee) : aujourdhui.getFullYear();
+  const m = MOIS.indexOf(mois);
+  const dernier = new Date(a, m, Number(j2));
+  const premier = new Date(a, Number(j1) > Number(j2) ? m - 1 : m, Number(j1));
+  // Un jour qui n'existe pas (31 avril) déborde sur le mois suivant : on n'invente pas de date.
+  if (dernier.getDate() !== Number(j2) || premier.getDate() !== Number(j1)) return null;
+  return { premierJour: jourIso(premier), dernierJour: jourIso(dernier) };
+}
+
 function pluriel(n: number, un: string, plusieurs: string): string {
   return `${n} ${n > 1 ? plusieurs : un}`;
 }
@@ -173,6 +214,18 @@ function memes(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
           <lucide-icon [img]="Download" [size]="12" /> Télécharger le modèle
         </button>
       </p>
+      @if (ecartAvecNom(); as nom) {
+        <p class="text-sm font-medium text-ocre" role="status">
+          Le nom du fichier indique {{ nom }}. Vérifiez le premier et le dernier jour.
+        </p>
+      } @else if (datesDuNom()) {
+        <p class="text-sm text-texte-2">Dates reprises du nom du fichier.</p>
+      }
+      @if (periodeTerminee()) {
+        <p class="text-sm font-medium text-ocre" role="status">
+          Cette période est déjà terminée&nbsp;: l’app n’affichera jamais ce tour comme en cours.
+        </p>
+      }
       <div>
         <button
           type="button"
@@ -321,6 +374,11 @@ export class ImportListeTableur implements OnInit {
   protected premierJour = semaineDeGarde(new Date()).premierJour;
   protected dernierJour = semaineDeGarde(new Date()).dernierJour;
   protected readonly fichier = signal<File | null>(null);
+  /** Période lue dans le nom du fichier choisi, s'il en donne une. */
+  private readonly periodeFichier = signal<{ premierJour: string; dernierJour: string } | null>(
+    null,
+  );
+  protected readonly datesDuNom = signal(false);
   protected readonly bilan = signal<BilanListeGardeTableur | null>(null);
   protected readonly filtre = signal<FiltreApercu>('toutes');
   protected readonly envoi = signal(false);
@@ -403,9 +461,36 @@ export class ImportListeTableur implements OnInit {
 
   protected choisir(evenement: Event): void {
     const entree = evenement.target as HTMLInputElement;
-    this.fichier.set(entree.files?.[0] ?? null);
+    const fichier = entree.files?.[0] ?? null;
+    this.fichier.set(fichier);
     entree.value = '';
     this.oublierApercu('fichier');
+
+    const periode = fichier ? periodeDuNom(fichier.name, new Date()) : null;
+    this.periodeFichier.set(periode);
+    this.datesDuNom.set(!!periode);
+    if (periode) {
+      this.premierJour = periode.premierJour;
+      this.dernierJour = periode.dernierJour;
+      this.oublierApercu('premier_jour');
+      this.oublierApercu('dernier_jour');
+    }
+  }
+
+  /** Les dates ne correspondent plus à celles du nom du fichier : la période du nom, en clair. */
+  protected ecartAvecNom(): string | null {
+    const p = this.periodeFichier();
+    if (!p || (p.premierJour === this.premierJour && p.dernierJour === this.dernierJour))
+      return null;
+    return `du ${this.jour(p.premierJour)} au ${this.jour(p.dernierJour)}`;
+  }
+
+  protected periodeTerminee(): boolean {
+    return !!this.dernierJour && this.dernierJour < jourIso(new Date());
+  }
+
+  private jour(iso: string): string {
+    return formatDate(iso, 'EEEE d MMMM', this.locale);
   }
 
   protected basculer(ligne: number): void {
@@ -423,7 +508,14 @@ export class ImportListeTableur implements OnInit {
   protected async envoyer(simulation: boolean): Promise<void> {
     const fichier = this.fichier();
     if (!fichier || !this.pret()) return;
-    if (!simulation && !confirm('Importer le brouillon du tour et créer les fiches nouvelles ?'))
+    const periode = `du ${this.jour(this.premierJour)} au ${this.jour(this.dernierJour)}`;
+    if (
+      !simulation &&
+      !confirm(
+        `Importer le brouillon du tour ${periode} et créer les fiches nouvelles ?` +
+          (this.periodeTerminee() ? '\n\nAttention : cette période est déjà terminée.' : ''),
+      )
+    )
       return;
 
     const formulaire = new FormData();
