@@ -94,9 +94,9 @@
     "toutVoir": "Tout voir",
     "fermeesNuit_one": "{{count}} pharmacie proche est fermée cette nuit.",
     "fermeesNuit_other": "{{count}} pharmacies proches sont fermées cette nuit.",
-    "titreJour_zero": "Aucune pharmacie ouverte autour de vous",
-    "titreJour_one": "{{count}} pharmacie ouverte autour de vous",
-    "titreJour_other": "{{count}} pharmacies ouvertes autour de vous",
+    "titreJour_zero": "Aucune pharmacie ouverte",
+    "titreJour_one": "{{count}} pharmacie ouverte",
+    "titreJour_other": "{{count}} pharmacies ouvertes",
     "tourGarde": "Tour de garde du {{debut}} au {{fin}}",
     "voirToutes_one": "Voir la pharmacie",
     "voirToutes_other": "Voir les {{count}} pharmacies"

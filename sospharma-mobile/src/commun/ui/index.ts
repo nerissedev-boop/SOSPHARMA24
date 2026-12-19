@@ -15,8 +15,10 @@ export {
   useCompteurAnime,
   useEnTeteRepliable,
   useEstompage,
+  useFonduChangement,
   usePulsation,
 } from './animations';
+export { Fondu } from './Fondu';
 export { NombreAnime } from './NombreAnime';
 export { CHARGEMENT_MINIMUM_MS, ChargementCroix, useChargementVisible } from './ChargementCroix';
 export { BadgePosition } from './BadgePosition';

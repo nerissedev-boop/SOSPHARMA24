@@ -80,7 +80,7 @@ describe('Accueil', () => {
     try {
       await rendre(<Accueil />, { theme: 'auto', fuseau: fuseauOuIlEstMidi() });
       expect(await screen.findByTestId('champ-recherche-accueil')).toBeTruthy();
-      expect(screen.getByText(/pharmacies? ouvertes? autour de vous/)).toBeTruthy();
+      expect(screen.getByText(/^\d+ pharmacies? ouvertes?$/)).toBeTruthy();
       expect(screen.queryByText(/Les pharmacies de garde passent en premier/)).toBeNull();
       expect(screen.queryByTestId('conseil-garde')).toBeNull();
       expect(screen.getByTestId('defilement-accueil').props.style).toEqual({ backgroundColor: jetonsNuit.fond });
@@ -106,7 +106,7 @@ describe('Accueil', () => {
 
   it('jour : le titre donne l’état du moment, sans salutation ni raccourci vers la garde', async () => {
     await rendre(<Accueil />);
-    expect(await screen.findByText(/pharmacies? ouvertes? autour de vous/)).toBeTruthy();
+    expect(await screen.findByText(/^\d+ pharmacies? ouvertes?$/)).toBeTruthy();
     expect(screen.queryByText(/Bonjour|Bonsoir/)).toBeNull();
     expect(screen.queryByTestId('carte-gardes')).toBeNull();
     expect(screen.getByText('Y aller')).toBeTruthy();

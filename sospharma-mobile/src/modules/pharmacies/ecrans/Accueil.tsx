@@ -29,6 +29,7 @@ import {
   Ecran,
   EtatVide,
   Filtre,
+  Fondu,
   HiMedicalSearchOutline,
   IconeChevronDroite,
   LignePharmacie,
@@ -37,6 +38,7 @@ import {
   SqueletteListe,
   Texte,
   useEstompage,
+  useFonduChangement,
   ZoneSquelette,
 } from '@/commun/ui';
 import { detailGarde, useTourEnCours } from '@/modules/gardes';
@@ -107,6 +109,8 @@ function Accueil() {
   // proche et « Appeler » restent à leur place (le bandeau ne raccourcit pas), rien ne clignote.
   const filtreEnCours = proches.isPlaceholderData && proches.isFetching;
   const styleAttente = useEstompage(filtreEnCours);
+  // Filtre changé, liste prête (en cache ou arrivée) : bref fondu de la liste (pas de la plus proche), qui dit « c'est fait ».
+  const fondu = useFonduChangement(filtreEnCours ? undefined : filtreRapide);
   // Résultat du filtre lu au lecteur d'écran, une fois la nouvelle liste arrivée.
   const resultatAAnnoncer = useRef(false);
   const choisirFiltre = (filtre: typeof filtreRapide) => {
@@ -331,34 +335,36 @@ function Accueil() {
         </View>
 
         <Animated.View style={[styles.liste, styleAttente]} testID="liste-accueil">
-          {premierChargement ? (
-            // Lignes grises qui respirent pendant le premier chargement (la grande carte a la sienne en haut).
-            <View testID="chargement-proches">
-              <SqueletteListe nombre={4} />
-            </View>
-          ) : null}
-          {reste.map((p, i) => (
-            <LignePharmacie
-              key={p.id}
-              testID={`ligne-${p.id}`}
-              animee
-              premiere={i === 0}
-              derniere={i === reste.length - 1}
-              nom={p.nom}
-              statut={p.statut}
-              libelleStatut={libelleStatut(p)}
-              ton={tonStatut(p)}
-              commune={p.commune}
-              assurance={p.accepte_mes_assurances === true}
-              positionAConfirmer={p.latitude === null}
-              positionApproximative={positionApproximative(p)}
-              distanceM={p.distance_m}
-              marcheMin={p.marche_min}
-              onPress={() => actions.ouvrir(p)}
-              onAppeler={p.telephone ? () => actions.appeler(p) : undefined}
-            />
-          ))}
-          {proches.isSuccess && !filtreEnCours && liste.length === 0 ? <AucunResultat onActualiser={() => void proches.refetch()} /> : null}
+          <Fondu opacite={fondu}>
+            {premierChargement ? (
+              // Lignes grises qui respirent pendant le premier chargement (la grande carte a la sienne en haut).
+              <View testID="chargement-proches">
+                <SqueletteListe nombre={4} />
+              </View>
+            ) : null}
+            {reste.map((p, i) => (
+              <LignePharmacie
+                key={p.id}
+                testID={`ligne-${p.id}`}
+                animee
+                premiere={i === 0}
+                derniere={i === reste.length - 1}
+                nom={p.nom}
+                statut={p.statut}
+                libelleStatut={libelleStatut(p)}
+                ton={tonStatut(p)}
+                commune={p.commune}
+                assurance={p.accepte_mes_assurances === true}
+                positionAConfirmer={p.latitude === null}
+                positionApproximative={positionApproximative(p)}
+                distanceM={p.distance_m}
+                marcheMin={p.marche_min}
+                onPress={() => actions.ouvrir(p)}
+                onAppeler={p.telephone ? () => actions.appeler(p) : undefined}
+              />
+            ))}
+            {proches.isSuccess && !filtreEnCours && liste.length === 0 ? <AucunResultat onActualiser={() => void proches.refetch()} /> : null}
+          </Fondu>
         </Animated.View>
         {liste.length > reste.length + (premiere ? 1 : 0) ? (
           <Pressable

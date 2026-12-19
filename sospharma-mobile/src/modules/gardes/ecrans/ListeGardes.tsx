@@ -29,6 +29,7 @@ import {
   CartePlusProche,
   Ecran,
   EtatVide,
+  Fondu,
   HiPharmacy,
   IconeActualiser,
   IconeChevronBas,
@@ -37,6 +38,7 @@ import {
   SqueletteBlocProche,
   SqueletteListe,
   Texte,
+  useFonduChangement,
 } from '@/commun/ui';
 import { NumerosUrgence, usePaysCourant, useZoneCourante } from '@/modules/territoire';
 
@@ -107,6 +109,8 @@ function ListeGardes() {
     // Filtres collés en haut : on remonte là où s'affiche la plus proche du nouveau choix.
     refListe.current?.scrollToOffset({ offset: 0, animated: !reduit });
   };
+  // Liste triée sur le téléphone, donc instantanée : un bref fondu des lignes (pas de la plus proche) montre que le filtre a changé.
+  const fondu = useFonduChangement(choix);
   const basculer = (cle: string) =>
     setBasculees((avant) => {
       const apres = new Set(avant);
@@ -369,11 +373,15 @@ function ListeGardes() {
           </View>
         ) : null;
       case 'ligne':
-        return <View style={styles.gouttiere}>{ligne(item)}</View>;
+        return (
+          <Fondu opacite={fondu} style={styles.gouttiere}>
+            {ligne(item)}
+          </Fondu>
+        );
       case 'plus': {
         const libellePlus = t('garde.afficherAutres', { count: item.nombre });
         return (
-          <View style={styles.gouttiere}>
+          <Fondu opacite={fondu} style={styles.gouttiere}>
             <Pressable
               testID="bouton-afficher-autres"
               onPress={() => setToutAfficher(true)}
@@ -386,7 +394,7 @@ function ListeGardes() {
               </Texte>
               <IconeChevronBas size={16} color={c.rougeTexteFort} />
             </Pressable>
-          </View>
+          </Fondu>
         );
       }
       case 'groupe':

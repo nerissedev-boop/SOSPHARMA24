@@ -94,9 +94,9 @@
     "toutVoir": "See all",
     "fermeesNuit_one": "{{count}} nearby pharmacy is closed tonight.",
     "fermeesNuit_other": "{{count}} nearby pharmacies are closed tonight.",
-    "titreJour_zero": "No pharmacy open near you",
-    "titreJour_one": "{{count}} pharmacy open near you",
-    "titreJour_other": "{{count}} pharmacies open near you",
+    "titreJour_zero": "No pharmacy open",
+    "titreJour_one": "{{count}} pharmacy open",
+    "titreJour_other": "{{count}} pharmacies open",
     "tourGarde": "On-duty rota from {{debut}} to {{fin}}",
     "voirToutes_one": "See the pharmacy",
     "voirToutes_other": "See all {{count}} pharmacies"

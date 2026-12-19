@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   cancelAnimation,
   Easing,
@@ -10,11 +10,13 @@ import {
   interpolate,
   LinearTransition,
   ReduceMotion,
+  type SharedValue,
   useAnimatedReaction,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withSequence,
   withDelay,
   withRepeat,
   withTiming,
@@ -45,6 +47,8 @@ export const DUREES = {
   /** Liste en attente d'une réponse (filtre changé) : elle pâlit vite, puis revient un peu plus doucement. */
   attente: 120,
   retourAttente: 160,
+  /** Liste qui change de filtre alors qu'elle est déjà prête : bref fondu qui dit « c'est fait ». */
+  fondu: 150,
   /** Question posée en bas d'écran (retour d'appel ou de trajet) : entrée, puis sortie plus brève. */
   question: 200,
   sortieQuestion: 140,
@@ -242,6 +246,35 @@ export function useEstompage(enAttente: boolean) {
     );
   }, [enAttente, opacite]);
   return useAnimatedStyle(() => ({ opacity: opacite.get() }));
+}
+
+/** Opacité de départ du fondu de changement de filtre. */
+const OPACITE_FONDU = 0.35;
+
+/**
+ * Fondu d'une liste (jamais de la grande carte « La plus proche ») quand `cle` (le filtre affiché) change : la liste repart de 0,35 et revient
+ * à 1 en 150 ms, d'un bloc (pas de cascade). Une clé `undefined` est ignorée : sur l'Accueil, la liste
+ * attend la réponse (useEstompage) et le fondu part à son arrivée. Coupé par « Supprimer les animations ».
+ * Renvoie la valeur partagée, à poser sur chaque bloc de la liste avec <Fondu>.
+ */
+export function useFonduChangement(cle: string | undefined): SharedValue<number> {
+  const opacite = useSharedValue(1);
+  const derniere = useRef(cle);
+  useEffect(() => {
+    if (cle === undefined) return;
+    if (derniere.current === undefined || derniere.current === cle) {
+      derniere.current = cle;
+      return;
+    }
+    derniere.current = cle;
+    opacite.set(
+      withSequence(
+        withTiming(OPACITE_FONDU, { duration: 0, reduceMotion: ReduceMotion.System }),
+        withTiming(1, { duration: DUREES.fondu, easing: COURBE_GLISSEMENT, reduceMotion: ReduceMotion.System }),
+      ),
+    );
+  }, [cle, opacite]);
+  return opacite;
 }
 
 /**
