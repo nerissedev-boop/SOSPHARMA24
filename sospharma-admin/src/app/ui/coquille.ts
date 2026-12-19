@@ -3,6 +3,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import {
   CalendarDays,
   ChartLine,
+  Cross,
   Flag,
   LayoutDashboard,
   LifeBuoy,
@@ -120,7 +121,8 @@ export class Coquille {
   private readonly toutes: Entree[] = [
     { lien: '/', texte: 'Tableau de bord', icone: LayoutDashboard, exact: true },
     { lien: '/pharmacies', texte: 'Pharmacies', icone: Store },
-    { lien: '/gardes', texte: 'Gardes', icone: CalendarDays },
+    { lien: '/de-garde', texte: 'De garde', icone: Cross },
+    { lien: '/gardes', texte: 'Tours de garde', icone: CalendarDays },
     { lien: '/villes', texte: 'Villes', icone: MapPinned, adminSeulement: true },
     { lien: '/signalements', texte: 'Signalements', icone: Flag },
     { lien: '/support', texte: 'Support', icone: LifeBuoy },

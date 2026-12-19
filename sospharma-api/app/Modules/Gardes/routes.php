@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Gardes\Http\Controllers\AdminGardeController;
 use App\Modules\Gardes\Http\Controllers\AdminListeGardeController;
 use App\Modules\Gardes\Http\Controllers\AdminTourGardeController as Admin;
 use App\Modules\Gardes\Http\Controllers\GardePubliqueController;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\Route;
 Route::get('gardes/en-cours', [GardePubliqueController::class, 'enCours'])->middleware('appareil.optionnel');
 
 Route::prefix('admin')->middleware(['auth:sanctum', 'role:admin,editeur_ville'])->group(function (): void {
+    // Pharmacies de garde à un instant, toutes villes (écran « De garde »).
+    Route::get('gardes', [AdminGardeController::class, 'index']);
     Route::post('tours-garde/import', [Admin::class, 'importer']);
     Route::get('tours-garde', [Admin::class, 'index']);
     Route::post('tours-garde', [Admin::class, 'store']);

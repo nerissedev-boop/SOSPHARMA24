@@ -54,6 +54,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/gardes/liste-tours').then((m) => m.ListeTours),
       },
       {
+        path: 'de-garde',
+        title: 'Pharmacies de garde · SOS Pharma 24',
+        loadComponent: () => import('./pages/gardes/de-garde').then((m) => m.DeGarde),
+      },
+      {
         path: 'gardes/liste-officielle',
         canActivate: [adminSeulement],
         title: 'Liste de garde officielle · SOS Pharma 24',

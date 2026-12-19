@@ -10,6 +10,8 @@ export interface Pagination {
 export interface Page<T> {
   donnees: T[];
   pagination: Pagination;
+  /** Le reste de `meta` (compteurs d'une liste, instant…). */
+  meta?: Record<string, unknown>;
 }
 
 export interface Reference {
@@ -309,4 +311,34 @@ export interface StatistiquesUtilisateurs {
     actifs_android: number;
     actifs_ios: number;
   }[];
+}
+
+/** Une pharmacie de garde de l'écran « De garde » (GET /admin/gardes). */
+export interface GardeAdmin {
+  id: string;
+  debut: string;
+  fin: string;
+  confirmee_le: string | null;
+  tour: { id: string; debut: string; fin: string };
+  ville: Reference;
+  pharmacie: {
+    id: string;
+    nom: string;
+    adresse: string | null;
+    quartier: string | null;
+    commune: string | null;
+    telephones: { numero: string; principal: boolean; whatsapp: boolean }[];
+    /** relevee : mesurée sur place ; approximative : OSM, import, saisie ; a_confirmer : aucune. */
+    position: 'relevee' | 'approximative' | 'a_confirmer';
+    position_confirmee_le: string | null;
+  };
+}
+
+export interface CompteursGardes {
+  toutes: number;
+  villes: number;
+  par_ville: Record<string, number>;
+  non_confirmees: number;
+  position_a_confirmer: number;
+  un_numero: number;
 }

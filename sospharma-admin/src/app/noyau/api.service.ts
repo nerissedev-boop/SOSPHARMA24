@@ -81,6 +81,7 @@ export class ApiService {
             total: r.data.length,
             last_page: 1,
           },
+          meta: r.meta,
         })),
         catchError(versErreur),
       );
