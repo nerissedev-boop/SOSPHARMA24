@@ -103,6 +103,8 @@ describe('Écran Profil (piste A)', () => {
     expect(mockRouteur.push).toHaveBeenLastCalledWith('/contact');
     await fireEvent.press(screen.getByTestId('lien-proposer'));
     expect(mockRouteur.push).toHaveBeenLastCalledWith('/proposer');
+    await fireEvent.press(screen.getByTestId('lien-confidentialite'));
+    expect(mockRouteur.push).toHaveBeenLastCalledWith('/confidentialite');
     await fireEvent.press(screen.getByTestId('lien-espace-agent'));
     expect(mockRouteur.push).toHaveBeenLastCalledWith('/agent/connexion');
   });

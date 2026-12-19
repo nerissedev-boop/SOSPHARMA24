@@ -405,7 +405,8 @@
     "proposer": "Suggest a missing pharmacy",
     "mesPharmacies": "My pharmacies",
     "modifierAssurances": "Edit my insurance",
-    "assurancesTexte": "Pharmacies that accept them show “Your insurance”."
+    "assurancesTexte": "Pharmacies that accept them show “Your insurance”.",
+    "confidentialite": "Privacy"
   },
   "urgence": {
     "titre": "Emergency",
@@ -763,5 +764,42 @@
     "aujourdhui": "at {{heure}}",
     "hier": "yesterday at {{heure}}",
     "le": "on {{date}} at {{heure}}"
+  },
+  "confidentialite": {
+    "titre": "Privacy",
+    "misAJour": "Updated on 19 December 2026.",
+    "intro": "SOS Pharma 24 works without an account, shows no ads and sells no data.",
+    "ecrire": "Write to {{adresse}}",
+    "pageWeb": "Read this page on the web",
+    "sections": {
+      "responsable": {
+        "titre": "Who is responsible",
+        "texte": "SOS Pharma 24 is published by MBALI-SAH Aube Nérisse, software engineer, in Koumassi (Abidjan, Côte d’Ivoire).\n\nFor any question about your data, write to the address below."
+      },
+      "position": {
+        "titre": "Your location",
+        "texte": "It is used to find nearby pharmacies and work out distances.\n\nThe app sends it with each search. Our server does not store it, but the host’s technical logs may keep it for a short time.\n\nWithout location permission, choose your commune: the app still works."
+      },
+      "appareil": {
+        "titre": "What is linked to your phone",
+        "texte": "When first opened, the app creates an anonymous identifier, with no name or phone number.\n\nOur server links your favourites, insurances, commune and notification choice to it. This is how the list shows which pharmacies accept your insurances.\n\nThis identifier is also used to count active users. Days of use are deleted after 13 months.\n\nLanguage and night mode stay on the phone."
+      },
+      "envois": {
+        "titre": "What you send us",
+        "texte": "A report or a message to support reaches us with the text you typed, any attached screenshot and any contact you left. We delete them 12 months after they were sent.\n\nA suggested pharmacy (name, location, photo of the front) is used to complete the list. The photo is published without its metadata."
+      },
+      "services": {
+        "titre": "Services that help us",
+        "texte": "o2switch hosts the server, in France.\n\nExpo delivers notifications, if you accept them.\n\nSentry receives crash reports, without your name, location or contacts.\n\nOpenFreeMap provides the map background: it sees the phone’s IP address and the area shown."
+      },
+      "agents": {
+        "titre": "Field agents and pharmacists",
+        "texte": "Their account keeps a name, an email address and an encrypted password. Their surveys (locations, photos, numbers) describe pharmacies, not their authors."
+      },
+      "droits": {
+        "titre": "Your rights",
+        "texte": "You can ask to see, correct or delete your data. We reply within 30 days.\n\nThese rights come from Ivorian law no. 2013-450 on personal data protection. If you disagree with us, you can contact ARTCI."
+      }
+    }
   }
 }

@@ -144,6 +144,7 @@ function Profil() {
         <GroupeReglages titre={t('profil.aide')} style={styles.groupe} testID="groupe-aide">
           <LigneMenu libelle={t('profil.contact')} onPress={() => router.push('/contact')} testID="lien-contact" />
           <LigneMenu libelle={t('profil.proposer')} onPress={() => router.push('/proposer')} testID="lien-proposer" />
+          <LigneMenu libelle={t('profil.confidentialite')} onPress={() => router.push('/confidentialite')} testID="lien-confidentialite" />
         </GroupeReglages>
 
         {/* Entrée des agents et pharmaciens : discrète, sous les réglages du public. */}

@@ -87,6 +87,7 @@ function Navigation() {
       <Stack.Screen name="filtres" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="assurances" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="contact" />
+      <Stack.Screen name="confidentialite" />
       <Stack.Screen name="agent/connexion" />
       <Stack.Screen name="agent/numeros/[id]" />
       <Stack.Screen name="releve/position" options={{ gestureEnabled: false }} />

@@ -26,3 +26,6 @@ Schedule::command('sanctum:prune-expired --hours=24')->daily();
 
 // Ménage : jours d'utilisation des appareils de plus de 400 jours (statistiques d'utilisateurs).
 Schedule::command('notifications:purger-activite')->dailyAt('03:15')->withoutOverlapping();
+
+// Ménage : signalements et messages au support de plus de 12 mois (page Confidentialité de l'app).
+Schedule::command('donnees:effacer-envois-anciens')->dailyAt('03:30')->withoutOverlapping();

@@ -67,6 +67,7 @@
     "verifier": "npm run typecheck && npm run lint && npm run test",
     "icones:generer": "node scripts/generer-icones.mjs",
     "polices:detecter": "node scripts/detecter-vonca.mjs",
+    "confidentialite:page": "node scripts/page-confidentialite.mjs",
     "prestart": "node scripts/detecter-vonca.mjs",
     "api:generer": "npx --yes openapi-typescript@7 ${OPENAPI_URL:-./openapi.json} -o src/commun/api/schema.genere.ts",
     "e2e": "maestro test e2e/"

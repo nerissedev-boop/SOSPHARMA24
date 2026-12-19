@@ -405,7 +405,8 @@
     "proposer": "Proposer une pharmacie manquante",
     "mesPharmacies": "Mes pharmacies",
     "modifierAssurances": "Modifier mes assurances",
-    "assurancesTexte": "Les pharmacies qui les acceptent portent « Votre assurance »."
+    "assurancesTexte": "Les pharmacies qui les acceptent portent « Votre assurance ».",
+    "confidentialite": "Confidentialité"
   },
   "urgence": {
     "titre": "Urgence",
@@ -758,5 +759,42 @@
     "aujourdhui": "à {{heure}}",
     "hier": "hier à {{heure}}",
     "le": "le {{date}} à {{heure}}"
+  },
+  "confidentialite": {
+    "titre": "Confidentialité",
+    "misAJour": "Mis à jour le 19 décembre 2026.",
+    "intro": "SOS Pharma 24 fonctionne sans compte, n’affiche aucune publicité et ne vend aucune donnée.",
+    "ecrire": "Écrire à {{adresse}}",
+    "pageWeb": "Lire cette page sur le web",
+    "sections": {
+      "responsable": {
+        "titre": "Qui en est responsable",
+        "texte": "SOS Pharma 24 est édité par MBALI-SAH Aube Nérisse, ingénieur logiciel, à Koumassi (Abidjan, Côte d’Ivoire).\n\nPour toute question sur vos données, écrivez à l’adresse ci-dessous."
+      },
+      "position": {
+        "titre": "Votre position",
+        "texte": "Elle sert à trouver les pharmacies proches et à calculer les distances.\n\nL’app l’envoie à chaque recherche. Notre serveur ne l’enregistre pas, mais les journaux techniques de l’hébergeur peuvent la garder peu de temps.\n\nSans autorisation de localisation, choisissez votre commune : l’app reste utilisable."
+      },
+      "appareil": {
+        "titre": "Ce qui est lié à votre téléphone",
+        "texte": "À la première ouverture, l’app crée un identifiant anonyme, sans nom ni numéro de téléphone.\n\nNotre serveur y rattache vos favoris, vos assurances, votre commune et votre choix de notifications. Ainsi, la liste vous signale les pharmacies qui acceptent vos assurances.\n\nCet identifiant sert aussi à compter les utilisateurs actifs. Les jours d’utilisation sont effacés au bout de 13 mois.\n\nLa langue et le mode nuit restent sur le téléphone."
+      },
+      "envois": {
+        "titre": "Ce que vous nous envoyez",
+        "texte": "Un signalement ou un message au support nous parvient avec le texte saisi, la capture d’écran jointe et le contact laissé, le cas échéant. Nous les effaçons 12 mois après leur envoi.\n\nUne pharmacie proposée (nom, position, photo de la façade) sert à compléter la liste. La photo est publiée sans ses métadonnées."
+      },
+      "services": {
+        "titre": "Les services qui nous aident",
+        "texte": "o2switch héberge le serveur, en France.\n\nExpo transmet les notifications, si vous les acceptez.\n\nSentry reçoit les rapports de plantage, sans votre nom, votre position ni vos contacts.\n\nOpenFreeMap fournit le fond de carte : il voit l’adresse IP du téléphone et la zone affichée."
+      },
+      "agents": {
+        "titre": "Agents terrain et pharmaciens",
+        "texte": "Leur compte garde un nom, une adresse e-mail et un mot de passe chiffré. Leurs relevés (positions, photos, numéros) décrivent les pharmacies, pas leurs auteurs."
+      },
+      "droits": {
+        "titre": "Vos droits",
+        "texte": "Vous pouvez demander à consulter, corriger ou effacer vos données. Nous répondons sous 30 jours.\n\nCes droits viennent de la loi ivoirienne n° 2013-450 sur la protection des données personnelles. En cas de désaccord, vous pouvez saisir l’ARTCI."
+      }
+    }
   }
 }
