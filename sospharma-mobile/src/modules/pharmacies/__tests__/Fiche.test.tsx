@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
-import { Share, StyleSheet } from 'react-native';
+import { Linking, Share, StyleSheet } from 'react-native';
 
 import { appeler, reinitialiserDemoAgent, type Pharmacie } from '@/commun/api';
 import { usePreferences, useSession, useVisite } from '@/commun/lib';
@@ -72,6 +72,27 @@ describe('Fiche pharmacie', () => {
     await rendre(<Fiche />, { client });
     expect(await screen.findByTestId('horaires-a-confirmer')).toBeTruthy();
     expect(screen.queryByTestId('bouton-horaires')).toBeNull();
+  });
+
+  it('montre les autres numéros sous le principal, chacun appelable', async () => {
+    // La Paix (démo) : un second numéro venu de la liste de l'Ordre.
+    mockParams = { id: 'ph_0142' };
+    const ouvrir = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await rendre(<Fiche />);
+    const autre = await screen.findByTestId('lien-autre-numero');
+    expect(screen.getAllByTestId('lien-autre-numero')).toHaveLength(1);
+    expect(autre).toHaveAccessibleName(/^Autre numéro, .*07 07 00 00 02$/);
+
+    await fireEvent.press(autre);
+    expect(ouvrir).toHaveBeenCalledWith('tel:+2250707000002');
+    ouvrir.mockRestore();
+  });
+
+  it('une seule ligne de téléphone quand la fiche n’a qu’un numéro', async () => {
+    mockParams = { id: 'ph_0155' };
+    await rendre(<Fiche />);
+    await screen.findByTestId('lien-telephone');
+    expect(screen.queryByTestId('lien-autre-numero')).toBeNull();
   });
 
   it('sans numéro WhatsApp : pas de bouton WhatsApp ; sans photo : devanture dessinée', async () => {

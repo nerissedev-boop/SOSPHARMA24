@@ -68,6 +68,7 @@ import { useFavori } from '@/modules/profil';
 import { usePaysCourant } from '@/modules/territoire';
 
 import { messageChauffeur } from '../chauffeur';
+import { autresNumeros } from '../numeros';
 import { AssurancesFiche } from '../composants/AssurancesFiche';
 import { HorairesFiche } from '../composants/HorairesFiche';
 import { SqueletteFichePharmacie } from '../composants/SqueletteFichePharmacie';
@@ -288,6 +289,7 @@ function Fiche() {
   const approximative = !sansPosition && positionApproximative(fiche);
   const accepte = accepteMesAssurances(fiche, miennes);
   const numero = fiche.telephone ? telephoneAffiche(fiche.telephone, pays?.indicatif) : null;
+  const autres = autresNumeros(fiche);
   const communeVille = communeEtVille(fiche.commune, fiche.ville);
   const distance = !sansPosition && fiche.distance_m !== null ? distanceKm(fiche.distance_m) : '';
   const marche = distance && fiche.marche_min !== null ? t('fiche.aPied', { minutes: fiche.marche_min }) : '';
@@ -459,6 +461,31 @@ function Fiche() {
                     />
                   ) : null}
                 </View>
+                {/* Les autres numéros (liste de l'Ordre, relevés) : quand le premier ne répond pas, la nuit. */}
+                {autres.map((n) => {
+                  const affiche = telephoneAffiche(n.numero, pays?.indicatif);
+                  const libelle = t(n.whatsapp ? 'fiche.autreNumeroWhatsapp' : 'fiche.autreNumero');
+                  return (
+                    <Pressable
+                      key={n.numero}
+                      onPress={() => actions.appelerNumero(fiche, n.numero)}
+                      accessibilityRole="link"
+                      accessibilityLabel={`${libelle}, ${affiche}`}
+                      style={({ pressed }) => [styles.lienTelephone, styles.autreNumero, pressed && styles.appuye]}
+                      testID="lien-autre-numero"
+                    >
+                      <HiPhone size={20} color={c.pastilleActionIcone} />
+                      <View style={styles.textesInfo}>
+                        <Texte variante="libelle" couleur={c.texteSecondaire}>
+                          {libelle}
+                        </Texte>
+                        <Texte variante="corpsFort" couleur={c.vertTexte} style={styles.chiffres}>
+                          {affiche}
+                        </Texte>
+                      </View>
+                    </Pressable>
+                  );
+                })}
               </LigneAvecFilet>
             ) : null}
             {fiche.assurances.length > 0 || fiche.services.length > 0 ? (
@@ -580,6 +607,7 @@ const styles = StyleSheet.create({
   ligneInfo: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: CIBLE_TACTILE },
   ligneHaut: { alignItems: 'flex-start' },
   lienTelephone: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: CIBLE_TACTILE },
+  autreNumero: { paddingBottom: 12 },
   boutonAgent: { marginTop: 8 },
   textesInfo: { flex: 1, minWidth: 0, gap: 2 },
   /** Filet entre deux lignes : un aplat de 1 px, pas une bordure (charte). */

@@ -199,6 +199,8 @@
     "yAller": "Go there now",
     "sansWhatsapp": "This pharmacy has not provided a WhatsApp number.",
     "sansTelephone": "This pharmacy has not provided a phone number.",
+    "autreNumero": "Other number",
+    "autreNumeroWhatsapp": "Other number, with WhatsApp",
     "assurances_one": "Accepted insurance ({{count}})",
     "assurances_other": "Accepted insurances ({{count}})",
     "accepteVotreAssurance": "Accepts your insurance",

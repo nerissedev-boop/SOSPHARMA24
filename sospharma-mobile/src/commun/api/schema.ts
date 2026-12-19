@@ -137,7 +137,12 @@ export type PharmacieResume = {
   photo_url: string | null;
 };
 
+/** Un numéro de la fiche publique (GET /pharmacies/{id}), le principal en premier. */
+export type NumeroFiche = { numero: string; principal: boolean; whatsapp: boolean };
+
 export type Pharmacie = PharmacieResume & {
+  /** Tous les numéros ; absent d'une fiche gardée en cache par une version précédente. */
+  telephones?: NumeroFiche[];
   pays_code: string;
   services: string[];
   verifiee_le: string | null;

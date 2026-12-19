@@ -3,17 +3,18 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, Share, StyleSheet, View } from 'react-native';
 
-import type { PharmacieResume } from '@/commun/api';
+import type { Pharmacie, PharmacieResume } from '@/commun/api';
 import { alerte, config, ecrireWhatsApp, envoyerSms, lienPosition, marquerSortieVersAutreApp, minusculeInitiale, signalerErreur, t, telephoneAffiche } from '@/commun/lib';
 import { rayons, useTheme } from '@/commun/theme';
 import { avecErrorBoundary, Bouton, Feuille, IconeBulle, IconeCopier, IconePoints, IconeSms, Texte, useRetour } from '@/commun/ui';
 import { usePaysCourant } from '@/modules/territoire';
 
 import { useLibelleStatut, usePharmacie } from '../hooks/usePharmacies';
+import { autresNumeros } from '../numeros';
 
-/** Message de la maquette 16 : nom et statut, adresse, téléphone, lien d'itinéraire. */
+/** Message de la maquette 16 : nom et statut, adresse, téléphones (tous, séparés par « / »), lien d'itinéraire. */
 export function messagePartage(
-  p: Pick<PharmacieResume, 'id' | 'nom' | 'adresse' | 'telephone' | 'latitude' | 'longitude'>,
+  p: Pick<PharmacieResume, 'id' | 'nom' | 'adresse' | 'telephone' | 'latitude' | 'longitude'> & Pick<Pharmacie, 'telephones'>,
   statut: string,
   indicatif?: string,
 ): string {
@@ -26,7 +27,11 @@ export function messagePartage(
   return [
     `${p.nom}, ${minusculeInitiale(statut)}`,
     p.adresse,
-    p.telephone ? t('partage.telephone', { telephone: telephoneAffiche(p.telephone, indicatif) }) : null,
+    p.telephone
+      ? t('partage.telephone', {
+          telephone: [p.telephone, ...autresNumeros(p).map((n) => n.numero)].map((n) => telephoneAffiche(n, indicatif)).join(' / '),
+        })
+      : null,
     lien ? t('partage.lien', { lien }) : null,
   ]
     .filter(Boolean)

@@ -212,6 +212,7 @@ function versFiche(p: PharmacieDemo, depuis: { latitude: number; longitude: numb
     services: p.services,
     verifiee_le: tourEnCours(horloge()).debut,
     note: p.note,
+    telephones: telephonesDemo(p).map((t) => ({ numero: t.numero, principal: t.principal, whatsapp: t.whatsapp })),
   };
 }
 

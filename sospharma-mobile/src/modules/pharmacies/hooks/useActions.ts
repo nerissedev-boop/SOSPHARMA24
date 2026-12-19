@@ -21,6 +21,11 @@ export function useActionsPharmacie() {
         if (p.nom) commencerVisite({ id: p.id, nom: p.nom });
         void appeler(p.telephone, pays?.indicatif);
       },
+      /** Un autre numéro de la fiche : même suite qu'un appel au principal. */
+      appelerNumero: (p: Cible, numero: string) => {
+        if (p.nom) commencerVisite({ id: p.id, nom: p.nom });
+        void appeler(numero, pays?.indicatif);
+      },
       whatsapp: (p: Cible) => {
         if (!p.whatsapp) return alerte(t('commun.whatsapp'), t('fiche.sansWhatsapp'));
         void ecrireWhatsApp(p.whatsapp, undefined, pays?.indicatif);
