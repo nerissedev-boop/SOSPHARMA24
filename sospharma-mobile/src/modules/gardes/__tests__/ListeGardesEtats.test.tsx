@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import type { ApiResult, PharmacieResume, TourGarde } from '@/commun/api';
 import { usePreferences, useSession } from '@/commun/lib';
@@ -112,5 +112,33 @@ describe('Écran Pharmacies de garde, états', () => {
     expect(carte.queryByTestId('bloc-garde-plus-proche-appeler')).toBeNull();
     expect(carte.queryByTestId('bloc-garde-plus-proche-y-aller')).toBeNull();
     expect(carte.queryByText(/ km/)).toBeNull();
+  });
+
+  it('tour retiré côté serveur : la liste enregistrée disparaît au lieu de rester affichée', async () => {
+    mockLire.mockImplementation(lireVraiTour);
+    const { client } = await rendre(<ListeGardes />);
+    expect(await screen.findByTestId('bloc-garde-plus-proche')).toBeTruthy();
+
+    // 19 déc. 2026 : le tour mal daté est corrigé, l'API répond « aucun tour en cours ».
+    mockLire.mockResolvedValue(erreur('NOT_FOUND', 404));
+    await act(() => client.invalidateQueries({ queryKey: ['gardes', 'en-cours'] }));
+
+    expect(await screen.findByText('Pas encore de liste de garde pour cette semaine')).toBeTruthy();
+    expect(screen.queryByTestId('bloc-garde-plus-proche')).toBeNull();
+  });
+
+  it('tour enregistré déjà terminé : il n’est pas montré comme la garde en cours', async () => {
+    mockLire.mockImplementation(async (...args: unknown[]) => {
+      const r = await lireVraiTour(...args);
+      return r.success ? { ...r, data: { ...r.data, debut: '2026-12-12T08:00:00Z', fin: '2026-12-19T08:00:00Z' } } : r;
+    });
+    await rendre(<ListeGardes />);
+    await waitFor(() => expect(mockLire).toHaveBeenCalled());
+    await act(async () => {
+      await mockLire.mock.results[0]?.value;
+    });
+
+    expect(mockLire).toHaveBeenCalled();
+    expect(screen.queryByTestId('bloc-garde-plus-proche')).toBeNull();
   });
 });

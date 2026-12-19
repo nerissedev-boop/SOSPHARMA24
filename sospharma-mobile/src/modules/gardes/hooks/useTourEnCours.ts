@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
-import { donneesOuErreur, type TourGarde } from '@/commun/api';
+import { donneesOuErreur, estErreurAppel, type TourGarde } from '@/commun/api';
 import { jourMois, useEnLigne, usePreferences, type Coordonnees } from '@/commun/lib';
 import { avecStatutLocal } from '@/commun/regles';
 import { useMaintenant } from '@/commun/theme';
@@ -40,11 +40,18 @@ export function useTourEnCours() {
     enabled: villeId !== null,
   });
 
+  // L'API dit qu'il n'y a plus de tour en cours (tour retiré ou corrigé) : la liste enregistrée
+  // ne vaut plus rien. React Query la garderait à côté de l'erreur ; arrivé le 19 déc. 2026, deux
+  // pharmacies de Songon restaient affichées comme de garde après la correction d'un tour mal daté.
+  const plusDeTour = requete.isError && estErreurAppel(requete.error) && requete.error.code === 'NOT_FOUND';
+
   const tour = useMemo<TourGarde | undefined>(() => {
-    if (!requete.data) return undefined;
+    if (!requete.data || plusDeTour) return undefined;
+    // Tour terminé (hors connexion depuis, ou pas de suivant publié) : on ne montre pas l'ancienne liste.
+    if (Date.parse(requete.data.fin) <= maintenant.getTime()) return undefined;
     if (enLigne && !requete.isStale) return requete.data;
     return { ...requete.data, pharmacies: requete.data.pharmacies.map((p) => avecStatutLocal(p, fuseau, maintenant)) };
-  }, [requete.data, requete.isStale, enLigne, fuseau, maintenant]);
+  }, [requete.data, requete.isStale, plusDeTour, enLigne, fuseau, maintenant]);
 
   return {
     ...requete,
