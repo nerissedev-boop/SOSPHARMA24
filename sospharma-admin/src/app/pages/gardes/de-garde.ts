@@ -1,4 +1,4 @@
-import { formatDate } from '@angular/common';
+import { formatDate, NgTemplateOutlet } from '@angular/common';
 import { Component, LOCALE_ID, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -30,46 +30,79 @@ const ETATS: { cle: Etat; texte: string; compteur: keyof CompteursGardes }[] = [
   { cle: 'un_numero', texte: 'Un seul numéro', compteur: 'un_numero' },
 ];
 
-export const TAILLES_PAGE = [12, 24, 48];
+export const TAILLES_PAGE = [24, 48, 96];
+/** Une page montre une ville de l'intérieur en entier, et Abidjan en trois pages. */
+const PAR_PAGE_DEFAUT = 48;
 
-/** Les cartes d'une ville sur la page affichée. */
+/** Les cartes d'une commune sur la page affichée (null : fiche sans commune). */
+interface SousGroupe {
+  commune: string | null;
+  gardes: GardeAdmin[];
+}
+
+/** Les cartes d'une ville sur la page affichée, par commune dans l'ordre de l'API. */
 interface Groupe {
   ville: string;
   villeId: string;
   /** Le tour de la ville : une ville dont le tour est décalé se date à part. */
   tour: GardeAdmin['tour'];
   gardes: GardeAdmin[];
+  communes: SousGroupe[];
+}
+
+/** Ville et commune de la dernière garde de la page d'avant (`meta.precedent` de l'API). */
+interface Precedent {
+  ville: string;
+  commune: string | null;
 }
 
 function pluriel(n: number, un: string, plusieurs: string): string {
   return `${n} ${n > 1 ? plusieurs : un}`;
 }
 
-/** Repère de la fiche : adresse, quartier, commune, sans répéter ce qui est déjà dit. */
-export function repere(p: GardeAdmin['pharmacie']): string {
+/**
+ * Repère de la fiche : adresse, quartier, commune, sans répéter ce qui est déjà dit. Sous un
+ * sous-titre de commune, la commune n'est pas répétée.
+ */
+export function repere(p: GardeAdmin['pharmacie'], sansCommune = false): string {
   const morceaux: string[] = [];
-  for (const m of [p.adresse, p.quartier, p.commune]) {
+  for (const m of [p.adresse, p.quartier, sansCommune ? null : p.commune]) {
     if (m && !morceaux.some((deja) => deja.toLowerCase().includes(m.toLowerCase())))
       morceaux.push(m);
   }
   return morceaux.join(' · ');
 }
 
-/** Regroupe les gardes de la page par ville, dans l'ordre reçu (l'API trie par ville puis par nom). */
+/**
+ * Regroupe les gardes de la page par ville puis par commune, dans l'ordre reçu (l'API trie par
+ * ville, commune, puis nom).
+ */
 export function grouper(gardes: GardeAdmin[]): Groupe[] {
   const groupes: Groupe[] = [];
   for (const g of gardes) {
-    const dernier = groupes.at(-1);
-    if (dernier?.villeId === g.ville.id) dernier.gardes.push(g);
-    else groupes.push({ ville: g.ville.nom, villeId: g.ville.id, tour: g.tour, gardes: [g] });
+    let groupe = groupes.at(-1);
+    if (groupe?.villeId !== g.ville.id) {
+      groupe = { ville: g.ville.nom, villeId: g.ville.id, tour: g.tour, gardes: [], communes: [] };
+      groupes.push(groupe);
+    }
+    groupe.gardes.push(g);
+    const commune = g.pharmacie.commune ?? null;
+    const sous = groupe.communes.at(-1);
+    if (sous && sous.commune === commune) sous.gardes.push(g);
+    else groupe.communes.push({ commune, gardes: [g] });
   }
   return groupes;
 }
 
+/** Une ville se lit par commune quand ses gardes en couvrent au moins deux. */
+function aDesCommunes(g: Groupe): boolean {
+  return g.communes.filter((c) => c.commune).length >= 2;
+}
+
 /** Une pharmacie en une ligne : nom, numéros, repère. */
-export function lignePharmacie(p: GardeAdmin['pharmacie']): string {
+export function lignePharmacie(p: GardeAdmin['pharmacie'], sansCommune = false): string {
   const numeros = p.telephones.map((t) => telephoneLisible(t.numero)).join(' / ');
-  return [p.nom, numeros, repere(p)].filter(Boolean).join(' · ');
+  return [p.nom, numeros, repere(p, sansCommune)].filter(Boolean).join(' · ');
 }
 
 /** « de Bouaké », « d’Abidjan ». */
@@ -83,9 +116,10 @@ export function avecPremier(texte: string): string {
 }
 
 /**
- * La liste en texte, lisible dans WhatsApp : la période en tête, un bloc par ville, une ligne par
- * pharmacie dans l'ordre de la liste de l'Ordre (nom, téléphone, repère). Si les tours des villes
- * ne couvrent pas la même période, chaque ville porte la sienne.
+ * La liste en texte, lisible dans WhatsApp : la période en tête, un bloc par ville en gras, puis
+ * par commune en italique quand la ville en a plusieurs (comme la liste de l'Ordre), une ligne par
+ * pharmacie (nom, téléphone, repère). Si les tours des villes ne couvrent pas la même période,
+ * chaque ville porte la sienne.
  */
 export function texteWhatsapp(
   gardes: GardeAdmin[],
@@ -96,14 +130,20 @@ export function texteWhatsapp(
   const memePeriode = groupes.every(
     (g) => g.tour.debut === premier?.debut && g.tour.fin === premier?.fin,
   );
-  const blocs = groupes.map((g) =>
-    [
-      memePeriode
-        ? g.ville.toUpperCase()
-        : `${g.ville.toUpperCase()} · ${periode(g.tour.debut, g.tour.fin)}`,
-      ...g.gardes.map((garde) => lignePharmacie(garde.pharmacie)),
-    ].join('\n'),
-  );
+  const blocs = groupes.map((g) => {
+    const titre = memePeriode
+      ? `*${g.ville.toUpperCase()}*`
+      : `*${g.ville.toUpperCase()}* · ${periode(g.tour.debut, g.tour.fin)}`;
+    if (!aDesCommunes(g))
+      return [titre, ...g.gardes.map((garde) => lignePharmacie(garde.pharmacie))].join('\n');
+    const communes = g.communes.map((c) =>
+      [
+        `_${c.commune ?? 'Commune à préciser'}_`,
+        ...c.gardes.map((garde) => lignePharmacie(garde.pharmacie, true)),
+      ].join('\n'),
+    );
+    return [titre, ...communes].join('\n\n');
+  });
   const titre =
     memePeriode && premier
       ? `Pharmacies de garde ${periode(premier.debut, premier.fin)}`
@@ -117,7 +157,14 @@ export function texteWhatsapp(
  */
 @Component({
   selector: 'app-de-garde',
-  imports: [FormsModule, RouterLink, LucideAngularModule, PaginationListe, EtatChargement],
+  imports: [
+    FormsModule,
+    RouterLink,
+    NgTemplateOutlet,
+    LucideAngularModule,
+    PaginationListe,
+    EtatChargement,
+  ],
   template: `
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
@@ -251,11 +298,11 @@ export function texteWhatsapp(
       class="transition-opacity duration-150 motion-reduce:transition-none"
       [class.opacity-60]="charge()"
     >
-      @for (g of groupes(); track g.villeId) {
-        <section class="mt-4" [attr.aria-label]="g.ville">
+      @for (g of groupes(); track g.villeId; let premierGroupe = $first) {
+        <section class="mt-8 first:mt-4" [attr.aria-label]="g.ville">
           <div class="flex items-baseline justify-between gap-3 border-b border-filet pb-2">
             <h2 class="text-base font-bold">
-              {{ g.ville }}
+              {{ g.ville }}{{ premierGroupe && suiteDe(g.villeId) ? ' (suite)' : '' }}
               @if (periodeDecalee(g)) {
                 <span class="ml-2 text-sm font-normal text-ocre tabular-nums"
                   >Tour du {{ quand(g.tour.debut) }} au {{ quand(g.tour.fin) }}</span
@@ -264,81 +311,94 @@ export function texteWhatsapp(
             </h2>
             <span class="text-sm text-texte-2 tabular-nums">{{ compteVille(g.villeId) }}</span>
           </div>
-          <div class="mt-3 grid grid-cols-[repeat(auto-fill,minmax(17.5rem,1fr))] gap-3">
-            @for (garde of g.gardes; track garde.id) {
-              @let p = garde.pharmacie;
-              <article class="flex flex-col gap-2.5 rounded-xl bg-white p-4">
-                <div class="flex items-start justify-between gap-2">
-                  <h3 class="text-[0.95rem] leading-snug font-bold">
-                    <a [routerLink]="['/pharmacies', p.id]" class="hover:underline">{{ p.nom }}</a>
-                  </h3>
-                  <span
-                    class="inline-flex h-5.5 min-w-7.5 flex-none items-center justify-center rounded-md bg-alerte-clair px-1.5 text-xs font-bold text-alerte-texte"
-                    title="De garde"
-                    >24</span
-                  >
-                </div>
-                <p class="text-sm leading-snug text-texte-2">
-                  {{ repere(p) || 'Repère à relever' }}
-                </p>
-                <ul class="space-y-1 text-sm tabular-nums">
-                  @for (t of p.telephones; track t.numero) {
-                    <li class="flex justify-between gap-2">
-                      <a
-                        [href]="'tel:' + t.numero"
-                        class="text-marque-fonce hover:underline"
-                        [class.font-semibold]="t.principal"
-                        >{{ lisible(t.numero) }}</a
-                      >
-                      <span class="text-xs text-texte-3">{{
-                        t.principal ? 'principal' : t.whatsapp ? 'WhatsApp' : ''
-                      }}</span>
-                    </li>
-                  } @empty {
-                    <li class="text-ocre">Aucun numéro</li>
-                  }
-                </ul>
-                <div class="flex flex-wrap gap-1.5">
-                  @if (garde.confirmee_le) {
-                    <span class="pastille-verte tabular-nums"
-                      >Confirmée le {{ confirmee(garde.confirmee_le) }}</span
-                    >
-                  } @else {
-                    <span class="pastille-ocre">Pas encore confirmée</span>
-                  }
-                  @switch (p.position) {
-                    @case ('relevee') {
-                      <span class="pastille-grise">Position relevée</span>
-                    }
-                    @case ('approximative') {
-                      <span class="pastille-ocre">Position approximative</span>
-                    }
-                    @default {
-                      <span class="pastille-ocre">Position à confirmer</span>
-                    }
-                  }
-                </div>
-                <div
-                  class="mt-auto flex items-center justify-between gap-2 border-t border-filet pt-2.5 text-sm"
-                >
-                  <a [routerLink]="['/pharmacies', p.id]" class="text-marque-fonce hover:underline"
-                    >Ouvrir la fiche</a
-                  >
-                  <button
-                    type="button"
-                    class="rounded-lg bg-surface-2 px-2.5 py-1.5 text-[0.8rem] hover:bg-filet"
-                    [attr.aria-label]="'Copier ' + p.nom"
-                    (click)="copier(garde)"
-                  >
-                    {{ copiee() === garde.id ? 'Copiée' : 'Copier' }}
-                  </button>
-                </div>
-              </article>
+          @if (avecCommunes(g)) {
+            @for (c of g.communes; track c.commune; let premiereCommune = $first) {
+              <h3 class="mt-4 mb-2 text-sm font-semibold text-texte-2 tabular-nums">
+                {{ c.commune ?? 'Commune à préciser'
+                }}{{
+                  premierGroupe && premiereCommune && suiteDe(g.villeId, c.commune)
+                    ? ' (suite)'
+                    : ''
+                }}{{ compteCommune(g.villeId, c.commune) }}
+              </h3>
+              <div class="grid grid-cols-[repeat(auto-fill,minmax(17.5rem,1fr))] gap-3">
+                @for (garde of c.gardes; track garde.id) {
+                  <ng-container
+                    *ngTemplateOutlet="carte; context: { $implicit: garde, sousCommune: true }"
+                  />
+                }
+              </div>
             }
-          </div>
+          } @else {
+            <div class="mt-3 grid grid-cols-[repeat(auto-fill,minmax(17.5rem,1fr))] gap-3">
+              @for (garde of g.gardes; track garde.id) {
+                <ng-container
+                  *ngTemplateOutlet="carte; context: { $implicit: garde, sousCommune: false }"
+                />
+              }
+            </div>
+          }
         </section>
       }
     </div>
+
+    <!-- Une carte : la ligne WhatsApp mise en page (nom, numéros, repère), puis ce qui reste à vérifier. -->
+    <ng-template #carte let-garde let-sousCommune="sousCommune">
+      @let p = garde.pharmacie;
+      <article class="flex flex-col gap-2 rounded-xl bg-white p-4">
+        <div class="flex items-start justify-between gap-2">
+          <p
+            role="heading"
+            [attr.aria-level]="sousCommune ? 4 : 3"
+            class="text-base leading-snug font-semibold"
+          >
+            <a [routerLink]="['/pharmacies', p.id]" class="hover:underline">{{ p.nom }}</a>
+          </p>
+          <button
+            type="button"
+            class="h-8 flex-none rounded-lg bg-surface px-3 text-sm font-medium hover:bg-filet"
+            [attr.aria-label]="'Copier ' + p.nom"
+            (click)="copier(garde)"
+          >
+            {{ copiee() === garde.id ? 'Copiée' : 'Copier' }}
+          </button>
+        </div>
+        <p class="text-sm leading-snug text-texte-2">
+          {{ repere(p, sousCommune) || 'Repère à relever' }}
+        </p>
+        <ul class="space-y-1 text-sm tabular-nums">
+          @for (t of p.telephones; track t.numero) {
+            <li class="flex justify-between gap-2">
+              <a
+                [href]="'tel:' + t.numero"
+                class="text-marque-fonce hover:underline"
+                [class.font-semibold]="t.principal"
+                >{{ lisible(t.numero) }}</a
+              >
+              <span class="text-xs text-texte-3">{{
+                t.principal ? 'principal' : t.whatsapp ? 'WhatsApp' : ''
+              }}</span>
+            </li>
+          } @empty {
+            <li class="text-ocre">Aucun numéro</li>
+          }
+        </ul>
+        <p class="text-xs text-texte-2 tabular-nums">
+          @if (garde.confirmee_le) {
+            <span class="font-medium text-marque-fonce"
+              >Confirmée le {{ confirmee(garde.confirmee_le) }}</span
+            >
+          } @else {
+            Pas encore confirmée
+          }
+          @if (p.position === 'approximative') {
+            · Position approximative
+          } @else if (p.position === 'a_confirmer') {
+            · Position à confirmer
+          }
+        </p>
+      </article>
+    </ng-template>
 
     @if (pagination(); as pg) {
       @if (pg.total > 0) {
@@ -383,13 +443,14 @@ export class DeGarde implements OnInit, OnDestroy {
   protected readonly recherche = signal('');
   protected readonly ville = signal('');
   protected readonly etat = signal<Etat>('');
-  protected readonly parPage = signal(TAILLES_PAGE[0]);
+  protected readonly parPage = signal(PAR_PAGE_DEFAUT);
   /** Page de la dernière demande, pour « Réessayer » après une erreur. */
   protected pageDemandee = 1;
 
   protected readonly gardes = signal<GardeAdmin[]>([]);
   protected readonly pagination = signal<Pagination | null>(null);
   protected readonly compteurs = signal<CompteursGardes | null>(null);
+  protected readonly precedent = signal<Precedent | null>(null);
   protected readonly charge = signal(false);
   protected readonly erreur = signal<string | null>(null);
   protected readonly copiee = signal<string | null>(null);
@@ -465,7 +526,7 @@ export class DeGarde implements OnInit, OnDestroy {
       q: this.recherche().trim() || null,
       ville: this.ville() || null,
       etat: this.etat() || null,
-      par_page: this.parPage() === TAILLES_PAGE[0] ? null : this.parPage(),
+      par_page: this.parPage() === PAR_PAGE_DEFAUT ? null : this.parPage(),
       page: page > 1 ? page : null,
     };
     void this.router
@@ -494,6 +555,27 @@ export class DeGarde implements OnInit, OnDestroy {
     return this.etat() && filtre !== undefined
       ? `${filtre} sur ${n}`
       : pluriel(n, 'pharmacie', 'pharmacies');
+  }
+
+  /**
+   * Sous-titres de commune : quand l'API compte au moins deux communes dans la ville (toute la
+   * liste, pas seulement la page), sinon d'après la page.
+   */
+  protected avecCommunes(g: Groupe): boolean {
+    const communes = this.compteurs()?.par_commune?.[g.villeId];
+    return communes ? Object.keys(communes).length >= 2 : aDesCommunes(g);
+  }
+
+  protected compteCommune(villeId: string, commune: string | null): string {
+    const n = commune ? this.compteurs()?.par_commune?.[villeId]?.[commune] : undefined;
+    return n === undefined ? '' : ` · ${n}`;
+  }
+
+  /** La page commence au milieu de cette ville (et de cette commune) : « (suite) ». */
+  protected suiteDe(villeId: string, commune?: string | null): boolean {
+    const avant = this.precedent();
+    if (!avant || avant.ville !== villeId) return false;
+    return commune === undefined || avant.commune === commune;
   }
 
   /** Une ville dont le tour ne couvre pas la période annoncée en tête de page. */
@@ -575,6 +657,7 @@ export class DeGarde implements OnInit, OnDestroy {
       this.gardes.set(r.donnees);
       this.pagination.set(r.pagination);
       this.compteurs.set((r.meta?.['compteurs'] as CompteursGardes | undefined) ?? null);
+      this.precedent.set((r.meta?.['precedent'] as Precedent | undefined) ?? null);
       this.copieListe.set('');
     } catch (e) {
       if (demande !== this.demande) return;
@@ -582,6 +665,7 @@ export class DeGarde implements OnInit, OnDestroy {
       this.gardes.set([]);
       this.pagination.set(null);
       this.compteurs.set(null);
+      this.precedent.set(null);
       this.erreur.set(messageErreur(e));
     } finally {
       if (demande === this.demande) this.charge.set(false);

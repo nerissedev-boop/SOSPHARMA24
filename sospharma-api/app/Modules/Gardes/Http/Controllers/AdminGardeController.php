@@ -21,8 +21,9 @@ use Illuminate\Support\Facades\Gate;
 class AdminGardeController extends Controller
 {
     /**
-     * Pharmacies de garde à un instant (maintenant par défaut), triées par ville puis par nom.
-     * `meta.compteurs` donne, pour la ville et la recherche choisies, le nombre de chaque filtre d'état.
+     * Pharmacies de garde à un instant (maintenant par défaut), triées par ville, commune puis nom.
+     * `meta.compteurs` donne, pour la ville et la recherche choisies, le nombre de chaque filtre d'état
+     * et le nombre par commune ; `meta.precedent` la ville et la commune de la fin de la page d'avant.
      */
     public function index(Request $request, GardesDeLaPeriode $gardes): JsonResponse
     {
@@ -39,7 +40,7 @@ class AdminGardeController extends Controller
             : $compte->villeId();
 
         $instant = isset($valide['instant']) ? CarbonImmutable::parse($valide['instant']) : Dates::maintenant();
-        ['page' => $page, 'compteurs' => $compteurs] = $gardes->lister($instant, $villeId, $p->q, $etat, $p->page, $p->parPage);
+        ['page' => $page, 'compteurs' => $compteurs, 'precedent' => $precedent] = $gardes->lister($instant, $villeId, $p->q, $etat, $p->page, $p->parPage);
 
         return ApiResponse::ok(GardeAdminResource::collection($page->getCollection()), [
             'pagination' => [
@@ -50,6 +51,7 @@ class AdminGardeController extends Controller
             ],
             'instant' => Dates::iso($instant),
             'compteurs' => $compteurs,
+            'precedent' => $precedent,
         ]);
     }
 }

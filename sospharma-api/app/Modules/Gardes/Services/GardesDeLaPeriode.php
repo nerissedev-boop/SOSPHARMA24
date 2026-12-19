@@ -19,7 +19,7 @@ final class GardesDeLaPeriode
     public const ETATS = ['non_confirmees', 'position_a_confirmer', 'un_numero'];
 
     /**
-     * @return array{page: LengthAwarePaginator<int, Garde>, compteurs: array<string, int|array<string, int>>}
+     * @return array{page: LengthAwarePaginator<int, Garde>, compteurs: array<string, mixed>, precedent: array{ville: string, commune: string|null}|null}
      */
     public function lister(CarbonImmutable $instant, ?int $villeId, ?string $recherche, ?string $etat, int $page, int $parPage): array
     {
@@ -40,15 +40,68 @@ final class GardesDeLaPeriode
         }
 
         $requete = $etat !== null ? $this->appliquerEtat($base, $etat) : $base;
-        $resultats = $requete
+        // Par commune, sur ce qui est listé : les sous-titres « Cocody · 22 » de chaque ville.
+        $compteurs['par_commune'] = $this->parCommune(clone $requete);
+
+        $resultats = $this->ordonner(clone $requete)
             ->select('gardes.*')
             ->with(['tour.ville', 'pharmacie.zone', 'pharmacie.telephones'])
-            ->orderBy('villes.nom')
-            ->orderBy('pharmacies.nom')
-            ->orderBy('gardes.id')
             ->paginate($parPage, ['gardes.*'], 'page', $page);
 
-        return ['page' => $resultats, 'compteurs' => $compteurs];
+        return ['page' => $resultats, 'compteurs' => $compteurs, 'precedent' => $this->precedent($requete, $page, $parPage)];
+    }
+
+    /**
+     * Ville puis commune, comme la liste de l'Ordre ; les fiches sans commune à la fin de leur ville.
+     *
+     * @param  Builder<Garde>  $requete
+     * @return Builder<Garde>
+     */
+    private function ordonner(Builder $requete): Builder
+    {
+        return $requete
+            ->orderBy('villes.nom')
+            ->orderByRaw('zones.nom is null')
+            ->orderBy('zones.nom')
+            ->orderBy('pharmacies.nom')
+            ->orderBy('gardes.id');
+    }
+
+    /**
+     * La ville et la commune de la dernière garde de la page d'avant : l'écran écrit « (suite) »
+     * quand la page commence au milieu d'une ville ou d'une commune.
+     *
+     * @param  Builder<Garde>  $requete
+     * @return array{ville: string, commune: string|null}|null
+     */
+    private function precedent(Builder $requete, int $page, int $parPage): ?array
+    {
+        if ($page <= 1) {
+            return null;
+        }
+        $ligne = $this->ordonner(clone $requete)
+            ->offset(($page - 1) * $parPage - 1)->limit(1)
+            ->first(['villes.id_public as ville_public', 'zones.nom as commune_nom']);
+
+        return $ligne === null ? null : ['ville' => (string) $ligne->getAttribute('ville_public'), 'commune' => $ligne->getAttribute('commune_nom')];
+    }
+
+    /**
+     * @param  Builder<Garde>  $requete
+     * @return array<string, array<string, int>>
+     */
+    private function parCommune(Builder $requete): array
+    {
+        $parCommune = [];
+        $lignes = $requete->whereNotNull('zones.nom')
+            ->groupBy('villes.id_public', 'zones.nom')
+            ->selectRaw('villes.id_public as ville, zones.nom as commune, count(*) as nombre')
+            ->toBase()->get();
+        foreach ($lignes as $l) {
+            $parCommune[(string) $l->ville][(string) $l->commune] = (int) $l->nombre;
+        }
+
+        return $parCommune;
     }
 
     /**
@@ -71,6 +124,7 @@ final class GardesDeLaPeriode
             ->join('tours_garde', 'tours_garde.id', '=', 'gardes.tour_garde_id')
             ->join('pharmacies', 'pharmacies.id', '=', 'gardes.pharmacie_id')
             ->join('villes', 'villes.id', '=', 'tours_garde.ville_id')
+            ->leftJoin('zones', 'zones.id', '=', 'pharmacies.zone_id')
             ->where('tours_garde.statut', StatutTour::Publie->value)
             ->where('tours_garde.actif', true)
             ->where('pharmacies.actif', true)

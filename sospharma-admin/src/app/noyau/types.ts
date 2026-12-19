@@ -340,6 +340,8 @@ export interface CompteursGardes {
   par_ville: Record<string, number>;
   /** Présent sous un filtre d'état : le nombre par ville après ce filtre. */
   par_ville_filtre?: Record<string, number>;
+  /** Par ville puis commune, sur ce qui est listé (filtre d'état compris). */
+  par_commune?: Record<string, Record<string, number>>;
   non_confirmees: number;
   position_a_confirmer: number;
   un_numero: number;

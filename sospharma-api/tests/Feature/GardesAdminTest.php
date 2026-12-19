@@ -56,11 +56,12 @@ beforeEach(function (): void {
     Sanctum::actingAs(creerCompte(Role::Admin));
 });
 
-it('liste les gardes publiées en cours, par ville puis par nom, avec ce qu’il faut pour appeler', function (): void {
+it('liste les gardes publiées en cours, par ville puis commune puis nom, avec ce qu’il faut pour appeler', function (): void {
     $reponse = $this->getJson('/api/v1/admin/gardes')->assertOk();
 
+    // Latrille (Cocody) avant Belle-Vue, sans commune : les fiches sans commune finissent leur ville.
     expect(array_column(array_column($reponse->json('data'), 'pharmacie'), 'nom'))
-        ->toBe(['Pharmacie Belle-Vue', 'Pharmacie Latrille', 'Pharmacie Air France'])
+        ->toBe(['Pharmacie Latrille', 'Pharmacie Belle-Vue', 'Pharmacie Air France'])
         ->and($reponse->json('meta.pagination.total'))->toBe(3)
         ->and($reponse->json('meta.instant'))->toBe('2026-12-19T10:00:00Z');
 
@@ -91,6 +92,7 @@ it('compte chaque filtre d’état et filtre par état', function (): void {
     $reponse = $this->getJson('/api/v1/admin/gardes')->assertOk();
     expect($reponse->json('meta.compteurs'))->toBe([
         'toutes' => 3, 'villes' => 2, 'par_ville' => ['vi_abj' => 2, 'vi_bke' => 1], 'non_confirmees' => 2, 'position_a_confirmer' => 2, 'un_numero' => 2,
+        'par_commune' => ['vi_abj' => ['Cocody' => 1]],
     ]);
 
     $noms = fn (string $etat): array => array_column(array_column(
@@ -137,7 +139,21 @@ it('pagine', function (): void {
     $reponse = $this->getJson('/api/v1/admin/gardes?per_page=2&page=2')->assertOk();
 
     expect(array_column(array_column($reponse->json('data'), 'pharmacie'), 'nom'))->toBe(['Pharmacie Air France'])
-        ->and($reponse->json('meta.pagination'))->toBe(['page' => 2, 'per_page' => 2, 'total' => 3, 'last_page' => 2]);
+        ->and($reponse->json('meta.pagination'))->toBe(['page' => 2, 'per_page' => 2, 'total' => 3, 'last_page' => 2])
+        // La page d'avant finissait par Belle-Vue, à Abidjan sans commune : Bouaké commence ici.
+        ->and($reponse->json('meta.precedent'))->toBe(['ville' => 'vi_abj', 'commune' => null])
+        ->and($this->getJson('/api/v1/admin/gardes?per_page=1&page=2')->json('meta.precedent'))->toBe(['ville' => 'vi_abj', 'commune' => 'Cocody'])
+        ->and($this->getJson('/api/v1/admin/gardes')->json('meta.precedent'))->toBeNull();
+});
+
+it('compte par commune ce qui est listé, filtre d’état compris', function (): void {
+    $plateau = Zone::query()->where('nom', 'Plateau')->sole();
+    $this->etoile->update(['zone_id' => $plateau->id]);
+
+    expect($this->getJson('/api/v1/admin/gardes')->json('meta.compteurs.par_commune'))
+        ->toBe(['vi_abj' => ['Cocody' => 1, 'Plateau' => 1]])
+        ->and($this->getJson('/api/v1/admin/gardes?filter[etat]=non_confirmees')->json('meta.compteurs.par_commune'))
+        ->toBe(['vi_abj' => ['Plateau' => 1]]);
 });
 
 it('limite un éditeur de ville à la sienne, même s’il demande une autre ville', function (): void {

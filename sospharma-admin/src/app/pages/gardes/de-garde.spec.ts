@@ -151,9 +151,9 @@ describe('DeGarde', () => {
     vi.useRealTimers();
   });
 
-  it('demande les gardes en cours, 12 par page, puis montre les cartes par ville', async () => {
+  it('demande les gardes en cours, 48 par page, puis montre les cartes par ville', async () => {
     const req = attendre();
-    expect(req.request.params.get('per_page')).toBe('12');
+    expect(req.request.params.get('per_page')).toBe('48');
     expect(req.request.params.get('page')).toBe('1');
     expect(req.request.params.has('instant')).toBe(true);
     expect(req.request.params.has('filter[etat]')).toBe(false);
@@ -183,10 +183,14 @@ describe('DeGarde', () => {
     ]);
     expect(airFrance.textContent).toContain('WhatsApp');
     expect(airFrance.textContent).toMatch(/Confirmée le 18 déc\. \d\d:40/);
-    expect(airFrance.textContent).toContain('Position relevée');
+    // Position relevée : rien à signaler.
+    expect(airFrance.textContent).not.toContain('Position');
+    expect(airFrance.textContent).not.toContain('24');
 
-    expect(cite.querySelector('.pastille-ocre')?.textContent).toContain('Pas encore confirmée');
-    expect(cite.textContent).toContain('Position approximative');
+    expect(cite.textContent?.replace(/\s+/g, ' ')).toContain(
+      'Pas encore confirmée · Position approximative',
+    );
+    expect(cite.textContent).not.toContain('Ouvrir la fiche');
 
     expect(principale.textContent).toContain('Repère à relever');
     expect(principale.textContent).toContain('Aucun numéro');
@@ -273,7 +277,7 @@ describe('DeGarde', () => {
     await repondre(suivante, GARDES, 30, 2);
 
     const taille = racine().querySelector<HTMLSelectElement>('select[name=par_page]')!;
-    taille.value = taille.options[1].value;
+    taille.value = taille.options[0].value;
     taille.dispatchEvent(new Event('change'));
     await fixture.whenStable();
     const req = attendre();
@@ -322,10 +326,43 @@ describe('DeGarde', () => {
     expect(ecrire).toHaveBeenCalledTimes(1);
     expect(ecrire.mock.calls[0][0]).toMatch(/^Pharmacies de garde du samedi 19 décembre/);
     expect(ecrire.mock.calls[0][0]).toContain(
-      'BOUAKÉ\nPharmacie Air France · 27 33 77 81 57 / 07 57 14 38 21 · Face au foyer féminin · Air France',
+      '*BOUAKÉ*\nPharmacie Air France · 27 33 77 81 57 / 07 57 14 38 21 · Face au foyer féminin · Air France',
     );
     expect(bouton('Liste copiée')).toBeDefined();
     expect(texte()).toContain('Liste copiée pour WhatsApp.');
+  });
+
+  it('lit Abidjan par commune, avec « (suite) » quand la page commence au milieu', async () => {
+    const ABJ: [string, string] = ['vi_abj', 'Abidjan'];
+    const gardes = [
+      garde('Pharmacie Bethel', ABJ, { commune: 'Cocody', adresse: 'Riviera 2' }),
+      garde('Pharmacie Elim', ABJ, { commune: 'Cocody' }),
+      garde('Pharmacie du Port', ABJ, { commune: 'Treichville', adresse: 'Rue 12' }),
+    ];
+    const req = attendre();
+    req.flush({
+      success: true,
+      data: gardes,
+      meta: {
+        pagination: { page: 2, per_page: 48, total: 121, last_page: 3 },
+        compteurs: {
+          ...COMPTEURS,
+          par_ville: { vi_abj: 121 },
+          par_commune: { vi_abj: { Cocody: 22, Treichville: 6 } },
+        },
+        precedent: { ville: 'vi_abj', commune: 'Cocody' },
+      },
+    });
+    await stable();
+
+    expect(racine().querySelector('h2')?.textContent?.trim()).toBe('Abidjan (suite)');
+    const communes = [...racine().querySelectorAll('section h3')].map((h) =>
+      h.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(communes).toEqual(['Cocody (suite) · 22', 'Treichville · 6']);
+    // La commune n'est pas répétée dans le repère sous son sous-titre.
+    expect(racine().querySelector('article')?.textContent).toContain('Riviera 2');
+    expect(racine().querySelector('article')?.textContent).not.toContain('Riviera 2 · Cocody');
   });
 
   it('nomme la ville dans le bouton de copie quand une ville est choisie', async () => {
@@ -360,7 +397,7 @@ describe('DeGarde, filtres repris de l’adresse', () => {
               queryParamMap: convertToParamMap({
                 periode: 'passee',
                 etat: 'non_confirmees',
-                par_page: '48',
+                par_page: '96',
                 page: '3',
                 q: 'air',
               }),
@@ -374,7 +411,7 @@ describe('DeGarde, filtres repris de l’adresse', () => {
     fixture.detectChanges();
     const req = http.expectOne((r) => r.url === url);
     expect(req.request.params.get('filter[etat]')).toBe('non_confirmees');
-    expect(req.request.params.get('per_page')).toBe('48');
+    expect(req.request.params.get('per_page')).toBe('96');
     expect(req.request.params.get('page')).toBe('3');
     expect(req.request.params.get('q')).toBe('air');
     const ecart = Date.now() - Date.parse(req.request.params.get('instant')!);
@@ -410,7 +447,23 @@ describe('repère, regroupement et texte', () => {
   it('écrit une ligne sans numéro ni repère vides', () => {
     expect(lignePharmacie(GARDES[2].pharmacie)).toBe('Pharmacie Principale');
     expect(texteWhatsapp(GARDES.slice(2), () => 'du lundi')).toBe(
-      'Pharmacies de garde du lundi\n\nKORHOGO\nPharmacie Principale',
+      'Pharmacies de garde du lundi\n\n*KORHOGO*\nPharmacie Principale',
+    );
+  });
+
+  it('met les communes en italique dans WhatsApp quand la ville en a plusieurs', () => {
+    const ABJ: [string, string] = ['vi_abj', 'Abidjan'];
+    const texte = texteWhatsapp(
+      [
+        garde('Pharmacie Bethel', ABJ, { commune: 'Cocody', adresse: 'Riviera 2', telephones: [] }),
+        garde('Pharmacie du Port', ABJ, { commune: 'Treichville', telephones: [] }),
+        garde('Pharmacie Principale', KORHOGO, { commune: 'Korhogo', telephones: [] }),
+      ],
+      () => 'du samedi',
+    );
+    expect(texte).toBe(
+      'Pharmacies de garde du samedi\n\n*ABIDJAN*\n\n_Cocody_\nPharmacie Bethel · Riviera 2\n\n' +
+        '_Treichville_\nPharmacie du Port\n\n*KORHOGO*\nPharmacie Principale · Korhogo',
     );
   });
 
@@ -421,9 +474,9 @@ describe('repère, regroupement et texte', () => {
     };
     const texte = texteWhatsapp([GARDES[0], decale], (d) => `du ${d.slice(8, 10)}`);
     expect(texte).toBe(
-      'Pharmacies de garde\n\nBOUAKÉ · du 19\n' +
+      'Pharmacies de garde\n\n*BOUAKÉ* · du 19\n' +
         lignePharmacie(GARDES[0].pharmacie) +
-        '\n\nKORHOGO · du 12\nPharmacie Principale',
+        '\n\n*KORHOGO* · du 12\nPharmacie Principale',
     );
   });
 
