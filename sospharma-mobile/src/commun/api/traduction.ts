@@ -43,6 +43,8 @@ export type PharmacieApi = {
   ville?: Ref | null;
   telephone: string | null;
   whatsapp: string | null;
+  /** Tous les numéros, principal en tête (présents seulement sur GET /pharmacies/{id}). */
+  telephones?: { numero: string; principal: boolean; whatsapp: boolean }[];
   position: Point | null;
   /** Absent avant le déploiement du 12 déc. 2026 : la position est alors tenue pour approximative. */
   position_confirmee?: boolean;
@@ -123,6 +125,7 @@ export function depuisPharmacieApi(p: PharmacieApi): Pharmacie {
     verifiee_le: p.verifiee_le ?? null,
     note: p.note ?? null,
     photo_url: p.photo_facade ?? null,
+    ...(p.telephones ? { telephones: p.telephones.map((t) => ({ numero: t.numero, principal: t.principal, whatsapp: t.whatsapp })) } : {}),
   };
 }
 

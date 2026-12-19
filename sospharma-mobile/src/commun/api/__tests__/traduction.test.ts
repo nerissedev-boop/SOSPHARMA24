@@ -69,6 +69,16 @@ describe('traduction des réponses de l’API', () => {
     expect(data).toEqual(expect.objectContaining({ id: 'ph_test01', ville: 'Abidjan', services: expect.any(Array), photo_url: null, note: null }));
   });
 
+  it('fiche : garde tous les numéros donnés par l’API (sinon la fiche n’en montre qu’un)', async () => {
+    const telephones = [
+      { numero: '+2250707903682', principal: true, whatsapp: false },
+      { numero: '+2250757489447', principal: false, whatsapp: false },
+    ];
+    const reponse = { ...fiche, data: { ...(fiche as { data: object }).data, telephones } };
+    expect((await lire<Pharmacie>(reponse, '/pharmacies/ph_test01')).data.telephones).toEqual(telephones);
+    expect((await lire<Pharmacie>(fiche, '/pharmacies/ph_test01')).data).not.toHaveProperty('telephones');
+  });
+
   it('pays : numéros d’urgence avec icône et description, résumé et support de l’API', async () => {
     const { data } = await lire<Pays[]>(pays, '/pays');
     const ci = data[0] as Pays;
