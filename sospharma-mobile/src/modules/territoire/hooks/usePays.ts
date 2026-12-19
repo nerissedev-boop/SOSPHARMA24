@@ -6,6 +6,7 @@ import { fuseauAppareil, usePreferences } from '@/commun/lib';
 import { clesTerritoire, lirePays, lireVilles } from '../api';
 
 const JOUR = 24 * 3600 * 1000;
+const DEMI_HEURE = 30 * 60 * 1000;
 
 /** Pays et leur configuration (urgences, indicatif, fuseau, couverture), gardés en cache. */
 export function usePays() {
@@ -24,10 +25,15 @@ export function usePaysCourant(): { pays: Pays | undefined; fuseau: string; char
   return { pays, fuseau: pays?.fuseau ?? fuseauAppareil(), chargement: requete.isPending };
 }
 
+/**
+ * Villes du pays. Relues toutes les 30 min, pas une fois par jour : une ville ouverte dans le
+ * back-office restait « Bientôt » jusqu'à 24 h sur les téléphones (19 déc. 2026). La réponse est
+ * courte ; le cache garde la liste hors connexion.
+ */
 export function useVilles(codePays: string) {
   return useQuery({
     queryKey: clesTerritoire.villes(codePays),
     queryFn: async () => donneesOuErreur(await lireVilles(codePays)),
-    staleTime: JOUR,
+    staleTime: DEMI_HEURE,
   });
 }
