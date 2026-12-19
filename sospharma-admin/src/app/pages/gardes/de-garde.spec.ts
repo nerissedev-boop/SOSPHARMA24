@@ -8,12 +8,20 @@ import {
 import localeFr from '@angular/common/locales/fr';
 import { LOCALE_ID, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { SessionService } from '../../noyau/session.service';
 import { TerritoireService } from '../../noyau/territoire.service';
 import { CompteursGardes, GardeAdmin } from '../../noyau/types';
-import { DeGarde, grouper, lignePharmacie, repere, texteWhatsapp } from './de-garde';
+import {
+  avecPremier,
+  DeGarde,
+  deVille,
+  grouper,
+  lignePharmacie,
+  repere,
+  texteWhatsapp,
+} from './de-garde';
 
 registerLocaleData(localeFr);
 
@@ -154,10 +162,10 @@ describe('DeGarde', () => {
     const titres = [...racine().querySelectorAll('h2')].map((h) => h.textContent?.trim());
     expect(titres).toEqual(['Bouaké', 'Korhogo']);
     expect(texte()).toContain('2 pharmacies');
-    expect(texte()).toContain(
-      '3 pharmacies de garde · 2 villes · 2 non confirmées · 3 positions à confirmer',
+    expect(bouton('Toutes').textContent?.trim()).toBe('Toutes · 3');
+    expect(texte()).toMatch(
+      /Tour du samedi 19 décembre \d\d:00 au samedi 26 décembre \d\d:00 · 2 villes/,
     );
-    expect(texte()).toMatch(/Tour du samedi 19 décembre \d\d:00 au samedi 26 décembre \d\d:00/);
   });
 
   it('donne à chaque carte ses numéros, son repère et ce qui reste à vérifier', async () => {
@@ -194,8 +202,32 @@ describe('DeGarde', () => {
     const req = attendre();
     expect(req.request.params.get('filter[etat]')).toBe('non_confirmees');
     expect(req.request.params.get('page')).toBe('1');
-    await repondre(req, GARDES.slice(1), 2);
+    await repondre(req, GARDES.slice(1), 2, 1, {
+      ...COMPTEURS,
+      par_ville_filtre: { vi_bke: 1, vi_kgo: 1 },
+    });
     expect(bouton('Non confirmées').getAttribute('aria-pressed')).toBe('true');
+    // L'en-tête de ville ne contredit pas les cartes : 1 carte sur 2 à Bouaké.
+    expect(racine().querySelector('section')?.textContent).toMatch(/Bouaké\s+1 sur 2/);
+    expect(TestBed.inject(Router).url).toBe('/?etat=non_confirmees');
+  });
+
+  it('en cas d’erreur, ne laisse aucune carte d’une autre période et propose de réessayer', async () => {
+    await repondre(attendre());
+    bouton('Semaine passée').click();
+    await fixture.whenStable();
+    attendre().flush(
+      { success: false, error: { code: 'SERVER_ERROR', message: 'Erreur du serveur.' } },
+      { status: 500, statusText: 'Server Error' },
+    );
+    await stable();
+    expect(racine().querySelectorAll('article').length).toBe(0);
+    expect(texte()).not.toContain('Tour du');
+
+    bouton('Réessayer').click();
+    await fixture.whenStable();
+    await repondre(attendre());
+    expect(racine().querySelectorAll('article').length).toBe(3);
   });
 
   it('cherche après une pause de frappe, à partir de 2 caractères', async () => {
@@ -253,6 +285,7 @@ describe('DeGarde', () => {
   it('sans tour publié : le dit et mène aux tours ; avec filtres : propose de les effacer', async () => {
     await repondre(attendre(), [], 0, 1, { ...COMPTEURS, toutes: 0, villes: 0, par_ville: {} });
     expect(texte()).toContain('Aucun tour publié ne couvre cette date.');
+    expect(texte()).toMatch(/Aucun tour publié le \S+ \d+(er)? \S+/);
 
     bouton('Position à confirmer').click();
     await fixture.whenStable();
@@ -266,18 +299,24 @@ describe('DeGarde', () => {
     await repondre(req);
   });
 
-  it('copie toute la liste filtrée pour WhatsApp, pages de 100 comprises', async () => {
+  it('copie toute la liste de la période pour WhatsApp, sans le filtre d’état ni la recherche', async () => {
     const ecrire = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: ecrire },
       configurable: true,
     });
     await repondre(attendre());
-
-    bouton('Copier la liste').click();
+    bouton('Un seul numéro').click();
     await fixture.whenStable();
+    await repondre(attendre(), GARDES.slice(2), 1);
+
+    bouton('Copier toute la liste pour WhatsApp').click();
+    await fixture.whenStable();
+    expect(bouton('Copie en cours…')).toBeDefined();
     const req = attendre();
     expect(req.request.params.get('per_page')).toBe('100');
+    expect(req.request.params.has('filter[etat]')).toBe(false);
+    expect(req.request.params.has('q')).toBe(false);
     await repondre(req);
 
     expect(ecrire).toHaveBeenCalledTimes(1);
@@ -286,6 +325,66 @@ describe('DeGarde', () => {
       'BOUAKÉ\nPharmacie Air France · 27 33 77 81 57 / 07 57 14 38 21 · Face au foyer féminin · Air France',
     );
     expect(bouton('Liste copiée')).toBeDefined();
+    expect(texte()).toContain('Liste copiée pour WhatsApp.');
+  });
+
+  it('nomme la ville dans le bouton de copie quand une ville est choisie', async () => {
+    await repondre(attendre());
+    const ville = racine().querySelector<HTMLSelectElement>('select[name=ville]')!;
+    ville.value = 'vi_bke';
+    ville.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    await repondre(attendre(), GARDES.slice(0, 2), 2);
+    expect(bouton('Copier la liste de Bouaké pour WhatsApp')).toBeDefined();
+  });
+});
+
+describe('DeGarde, filtres repris de l’adresse', () => {
+  it('relit période, état, taille et page au retour d’une fiche', async () => {
+    TestBed.configureTestingModule({
+      imports: [DeGarde],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: LOCALE_ID, useValue: 'fr' },
+        { provide: SessionService, useValue: { estAdmin: () => true } },
+        {
+          provide: TerritoireService,
+          useValue: { villes: signal([]), charger: () => Promise.resolve() },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap({
+                periode: 'passee',
+                etat: 'non_confirmees',
+                par_page: '48',
+                page: '3',
+                q: 'air',
+              }),
+            },
+          },
+        },
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(DeGarde);
+    fixture.detectChanges();
+    const req = http.expectOne((r) => r.url === url);
+    expect(req.request.params.get('filter[etat]')).toBe('non_confirmees');
+    expect(req.request.params.get('per_page')).toBe('48');
+    expect(req.request.params.get('page')).toBe('3');
+    expect(req.request.params.get('q')).toBe('air');
+    const ecart = Date.now() - Date.parse(req.request.params.get('instant')!);
+    expect(Math.round(ecart / 3_600_000)).toBe(7 * 24);
+    req.flush({
+      success: true,
+      data: [],
+      meta: { pagination: { page: 3, per_page: 48, total: 0, last_page: 1 } },
+    });
+    http.verify();
   });
 });
 
@@ -310,8 +409,29 @@ describe('repère, regroupement et texte', () => {
 
   it('écrit une ligne sans numéro ni repère vides', () => {
     expect(lignePharmacie(GARDES[2].pharmacie)).toBe('Pharmacie Principale');
-    expect(texteWhatsapp(GARDES.slice(2), 'du lundi')).toBe(
+    expect(texteWhatsapp(GARDES.slice(2), () => 'du lundi')).toBe(
       'Pharmacies de garde du lundi\n\nKORHOGO\nPharmacie Principale',
     );
+  });
+
+  it('date chaque ville à part quand un tour est décalé', () => {
+    const decale = {
+      ...GARDES[2],
+      tour: { id: 'tg_2', debut: '2026-12-12T08:00:00Z', fin: '2026-12-19T08:00:00Z' },
+    };
+    const texte = texteWhatsapp([GARDES[0], decale], (d) => `du ${d.slice(8, 10)}`);
+    expect(texte).toBe(
+      'Pharmacies de garde\n\nBOUAKÉ · du 19\n' +
+        lignePharmacie(GARDES[0].pharmacie) +
+        '\n\nKORHOGO · du 12\nPharmacie Principale',
+    );
+  });
+
+  it('écrit « 1er » et « d’Abidjan »', () => {
+    expect(avecPremier('lundi 1 février 08:00')).toBe('lundi 1er février 08:00');
+    expect(avecPremier('lundi 11 février')).toBe('lundi 11 février');
+    expect(avecPremier('1 févr. 09:06')).toBe('1er févr. 09:06');
+    expect(deVille('Abidjan')).toBe('d’Abidjan');
+    expect(deVille('Bouaké')).toBe('de Bouaké');
   });
 });

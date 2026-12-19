@@ -102,6 +102,16 @@ it('compte chaque filtre d’état et filtre par état', function (): void {
     $this->getJson('/api/v1/admin/gardes?filter[etat]=inconnu')->assertStatus(400);
 });
 
+it('compte aussi chaque ville après le filtre d’état, pour l’en-tête « 2 sur 3 »', function (): void {
+    $compteurs = $this->getJson('/api/v1/admin/gardes?filter[etat]=un_numero')->assertOk()->json('meta.compteurs');
+
+    expect($compteurs['par_ville'])->toBe(['vi_abj' => 2, 'vi_bke' => 1])
+        ->and($compteurs['toutes'])->toBe(3);
+    $filtre = $compteurs['par_ville_filtre'];
+    expect(array_sum($filtre))->toBe(2);
+    expect($this->getJson('/api/v1/admin/gardes')->json('meta.compteurs'))->not->toHaveKey('par_ville_filtre');
+});
+
 it('distingue une position absente d’une position approximative', function (): void {
     $parNom = collect($this->getJson('/api/v1/admin/gardes')->json('data'))->keyBy('pharmacie.nom');
 

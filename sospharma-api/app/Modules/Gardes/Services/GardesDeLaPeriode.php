@@ -30,11 +30,13 @@ final class GardesDeLaPeriode
             'villes' => (clone $base)->distinct()->count('tours_garde.ville_id'),
         ];
         // Nombre par ville (identifiant public), pour l'en-tête de chaque groupe de cartes.
-        $compteurs['par_ville'] = (clone $base)->groupBy('villes.id_public')
-            ->selectRaw('villes.id_public as ville, count(*) as nombre')->pluck('nombre', 'ville')
-            ->map(fn ($n): int => (int) $n)->all();
+        $compteurs['par_ville'] = $this->parVille(clone $base);
         foreach (self::ETATS as $cle) {
             $compteurs[$cle] = $this->appliquerEtat(clone $base, $cle)->count();
+        }
+        // Sous un filtre d'état, l'en-tête dit « 2 sur 3 » : il faut aussi le compte filtré.
+        if ($etat !== null) {
+            $compteurs['par_ville_filtre'] = $this->parVille($this->appliquerEtat(clone $base, $etat));
         }
 
         $requete = $etat !== null ? $this->appliquerEtat($base, $etat) : $base;
@@ -47,6 +49,17 @@ final class GardesDeLaPeriode
             ->paginate($parPage, ['gardes.*'], 'page', $page);
 
         return ['page' => $resultats, 'compteurs' => $compteurs];
+    }
+
+    /**
+     * @param  Builder<Garde>  $requete
+     * @return array<string, int>
+     */
+    private function parVille(Builder $requete): array
+    {
+        return $requete->groupBy('villes.id_public')
+            ->selectRaw('villes.id_public as ville, count(*) as nombre')->pluck('nombre', 'ville')
+            ->map(fn ($n): int => (int) $n)->all();
     }
 
     /** @return Builder<Garde> */

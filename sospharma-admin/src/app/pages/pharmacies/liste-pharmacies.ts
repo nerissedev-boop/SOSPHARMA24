@@ -53,7 +53,9 @@ import { PaginationListe } from '../../ui/pagination';
 
     <form class="carte mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-6" (ngSubmit)="chercher()">
       <div class="relative lg:col-span-2">
-        <lucide-icon [img]="Search" [size]="16" class="absolute top-2.5 left-3 text-texte-2" />
+        <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-texte-2">
+          <lucide-icon [img]="Search" [size]="16" />
+        </span>
         <input name="q" class="champ pl-9" placeholder="Nom, quartier ou adresse" [(ngModel)]="q" />
       </div>
       @if (session.estAdmin()) {

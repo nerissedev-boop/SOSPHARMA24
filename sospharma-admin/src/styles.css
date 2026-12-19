@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 /* Couleurs reprises de l'app mobile (sospharma-mobile/src/commun/theme/jetons.ts, thème jour).
    Neutres argentés depuis la refonte v2 (14 nov.) : aucun gris de Tailwind (stone, gray…), trop sable ou trop bleutés. */
@@ -21,13 +21,28 @@
   --color-texte-2: #565d58;
   --color-texte-3: #5f6661;
   --color-voile: #0f1f17;
-  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-sans: ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
 }
 
 @layer base {
   html,
   body {
     height: 100%;
+  }
+  html {
+    /* Un élément focalisé ne passe pas sous une barre de filtres collée (WCAG 2.4.11). */
+    scroll-padding-top: 11rem;
+    /* La page ne se décale pas quand la barre de défilement apparaît ou disparaît. */
+    scrollbar-gutter: stable;
+  }
+  /* Tailwind 4 rend aux boutons le curseur flèche du navigateur. */
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  /* Focus clavier visible et dans la palette (les champs gardent leur anneau). */
+  :where(a, button, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-marque);
+    outline-offset: 2px;
   }
   body {
     @apply bg-fond text-texte antialiased;

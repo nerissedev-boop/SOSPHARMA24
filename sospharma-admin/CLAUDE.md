@@ -24,5 +24,6 @@ Adresses de l'API : `src/environments/environment.ts` (en ligne) et `environment
 ## ⚠️ Pièges
 - Tailwind 4 refuse `@apply` d'une classe maison déclarée en `@layer` : la déclarer en `@utility`.
 - `LucideAngularComponent` n'est pas autonome : importer `LucideAngularModule` et passer l'icône par `[img]`.
+- lucide-angular recopie les classes de `<lucide-icon>` sur son `<svg>` : une position (`absolute top-2.5`) s'applique deux fois. La mettre sur un `<span>` conteneur.
 - `npm run start:enligne` et le build de production écrivent dans la vraie base. Faire les essais d'écriture avec `npm start` (API locale).
 - CORS en ligne n'autorise que `http://localhost:4200` : à l'hébergement, ajouter le domaine à `CORS_ALLOWED_ORIGINS` et `SOSPHARMA_ADMIN_URL` dans le `.env` du serveur, puis `php artisan optimize`.
