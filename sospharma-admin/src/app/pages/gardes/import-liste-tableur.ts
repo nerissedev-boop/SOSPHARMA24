@@ -96,6 +96,13 @@ export function periodeDuNom(
   return { premierJour: jourIso(premier), dernierJour: jourIso(dernier) };
 }
 
+interface ResultatPublication {
+  ville: string;
+  tour: string;
+  etat: 'publie' | 'refuse' | 'deja_publie';
+  message: string;
+}
+
 function pluriel(n: number, un: string, plusieurs: string): string {
   return `${n} ${n > 1 ? plusieurs : un}`;
 }
@@ -344,21 +351,53 @@ function memes(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
           </div>
         } @else if (b.tours.length > 1) {
           <div class="mt-4 border-t border-filet pt-4">
-            <p class="text-sm text-texte-2">
-              Rien n’est visible dans l’app avant la publication. Contrôlez et publiez le tour de
-              chaque ville&nbsp;:
-            </p>
-            <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              @for (t of b.tours; track t.ville) {
-                @if (t.tour) {
-                  <li>
-                    <a [routerLink]="['/gardes', t.tour]" class="text-marque hover:underline">
-                      {{ t.ville }}{{ t.etat === 'deja_publie' ? ' (déjà publié)' : '' }}
-                    </a>
+            @if (publications().length === 0) {
+              <div class="flex flex-wrap items-center gap-3">
+                @if (aPublier().length > 0) {
+                  <button
+                    type="button"
+                    class="bouton-principal"
+                    [disabled]="publicationEnCours()"
+                    (click)="publierTout()"
+                  >
+                    {{
+                      publicationEnCours()
+                        ? 'Publication…'
+                        : 'Publier les ' + compte(aPublier().length, 'tour', 'tours')
+                    }}
+                  </button>
+                }
+                <span class="text-sm text-texte-2"
+                  >Rien n’est visible dans l’app avant la publication. Chaque tour est contrôlé
+                  avant d’être publié&nbsp;; un tour en erreur reste en brouillon.</span
+                >
+              </div>
+              <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                @for (t of b.tours; track t.ville) {
+                  @if (t.tour) {
+                    <li>
+                      <a [routerLink]="['/gardes', t.tour]" class="text-marque hover:underline">
+                        {{ t.ville }}{{ t.etat === 'deja_publie' ? ' (déjà publié)' : '' }}
+                      </a>
+                    </li>
+                  }
+                }
+              </ul>
+            } @else {
+              <p class="text-sm font-medium tabular-nums" aria-live="polite">
+                {{ bilanPublication() }}
+              </p>
+              <ul class="mt-2 space-y-1 text-sm">
+                @for (r of publications(); track r.ville) {
+                  <li [class.text-ocre]="r.etat === 'refuse'">
+                    <a [routerLink]="['/gardes', r.tour]" class="font-medium hover:underline">{{
+                      r.ville
+                    }}</a>
+                    : {{ r.message }}
                   </li>
                 }
-              }
-            </ul>
+              </ul>
+            }
           </div>
         }
       </div>
@@ -384,6 +423,26 @@ export class ImportListeTableur implements OnInit {
   protected readonly envoi = signal(false);
   protected readonly erreur = signal<string | null>(null);
   protected readonly erreursChamps = signal<Partial<Record<Champ, string>>>({});
+  /** Résultat de « Publier les N tours », ville par ville, dans l'ordre de l'import. */
+  protected readonly publications = signal<ResultatPublication[]>([]);
+  protected readonly publicationEnCours = signal(false);
+  /** Brouillons créés ou remplacés par l'import : ceux que le bouton publie. */
+  protected readonly aPublier = computed(() =>
+    (this.bilan()?.tours ?? []).filter((t) => !!t.tour && t.etat !== 'deja_publie'),
+  );
+  protected readonly bilanPublication = computed(() => {
+    const r = this.publications();
+    const publies = r.filter((x) => x.etat === 'publie').length;
+    const refuses = r.filter((x) => x.etat === 'refuse').length;
+    const deja = r.filter((x) => x.etat === 'deja_publie').length;
+    return (
+      [
+        pluriel(publies, 'tour publié', 'tours publiés'),
+        ...(refuses ? [pluriel(refuses, 'resté en brouillon', 'restés en brouillon')] : []),
+        ...(deja ? [pluriel(deja, 'déjà publié', 'déjà publiés')] : []),
+      ].join(' · ') + (refuses ? '. Ouvrez chaque tour en ocre pour le corriger.' : '.')
+    );
+  });
   protected readonly retirees = signal<ReadonlySet<number>>(new Set());
   /** Lignes retirées à la dernière simulation : on n'importe que le tour que l'aperçu a montré. */
   private readonly retireesSimulees = signal<ReadonlySet<number>>(new Set());
@@ -454,6 +513,7 @@ export class ImportListeTableur implements OnInit {
   /** Ville, dates ou fichier changés : l'aperçu ne correspond plus, il faut simuler à nouveau. */
   protected oublierApercu(champ: Champ): void {
     this.bilan.set(null);
+    this.publications.set([]);
     this.retirees.set(new Set());
     this.retireesSimulees.set(new Set());
     this.erreursChamps.update(({ [champ]: _, ...autres }) => autres);
@@ -503,6 +563,54 @@ export class ImportListeTableur implements OnInit {
 
   private date(iso: string): string {
     return formatDate(iso, 'EEE d MMM HH:mm', this.locale);
+  }
+
+  /**
+   * Publie l'un après l'autre les brouillons de l'import (route de publication de chaque tour,
+   * qui le contrôle d'abord). Un tour refusé n'arrête pas les autres ; il reste en brouillon.
+   */
+  protected async publierTout(): Promise<void> {
+    const tours = this.aPublier();
+    const premier = tours[0];
+    if (!premier) return;
+    const periode = `du ${this.date(premier.debut)} au ${this.date(premier.fin)}`;
+    if (
+      !confirm(
+        `Publier les ${pluriel(tours.length, 'tour', 'tours')} ${periode} ? L’app les affichera aussitôt.`,
+      )
+    )
+      return;
+
+    this.publicationEnCours.set(true);
+    const resultats: ResultatPublication[] = [];
+    for (const t of tours) {
+      try {
+        await firstValueFrom(this.api.post(`admin/tours-garde/${t.tour}/publier`));
+        resultats.push({ ville: t.ville, tour: t.tour!, etat: 'publie', message: 'publié.' });
+      } catch (e) {
+        // Même code (CONFLICT) qu'un chevauchement : seul le message dit « déjà publié ».
+        const deja = e instanceof ErreurApi && e.message === 'Ce tour est déjà publié.';
+        resultats.push({
+          ville: t.ville,
+          tour: t.tour!,
+          etat: deja ? 'deja_publie' : 'refuse',
+          message: deja ? 'déjà publié, non modifié.' : `resté en brouillon. ${messageErreur(e)}`,
+        });
+      }
+    }
+    // Déjà publiés avant l'import : rappelés à la fin, pour que la liste couvre toutes les villes.
+    for (const t of this.bilan()?.tours ?? []) {
+      if (t.tour && t.etat === 'deja_publie') {
+        resultats.push({
+          ville: t.ville,
+          tour: t.tour,
+          etat: 'deja_publie',
+          message: 'déjà publié, non modifié.',
+        });
+      }
+    }
+    this.publications.set(resultats);
+    this.publicationEnCours.set(false);
   }
 
   protected async envoyer(simulation: boolean): Promise<void> {

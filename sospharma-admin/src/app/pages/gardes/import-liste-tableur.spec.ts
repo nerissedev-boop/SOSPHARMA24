@@ -442,3 +442,126 @@ describe('ImportListeTableur, dates et nom du fichier', () => {
     expect(texte()).not.toContain('Dates reprises');
   });
 });
+
+describe('ImportListeTableur, publication de tous les tours', () => {
+  let fixture: ComponentFixture<ImportListeTableur>;
+  let http: HttpTestingController;
+  const racine = () => fixture.nativeElement as HTMLElement;
+  const texte = () => racine().textContent!.replace(/\s+/g, ' ');
+  const bouton = (debut: string) =>
+    [...racine().querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(debut));
+  const urlImport = `${environment.apiUrl}/admin/listes-garde/import`;
+  const urlPublier = (tour: string) => `${environment.apiUrl}/admin/tours-garde/${tour}/publier`;
+
+  async function stable(): Promise<void> {
+    await new Promise((fin) => setTimeout(fin));
+    await fixture.whenStable();
+  }
+
+  const villes = [
+    tour({ ville: 'Bouaké', gardes: 9, tour: 'tg_bouake' }),
+    tour({ ville: 'Man', gardes: 4, etat: 'remplace', tour: 'tg_man' }),
+    tour({ ville: 'Korhogo', gardes: 0, etat: 'deja_publie', tour: 'tg_korhogo' }),
+  ];
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [ImportListeTableur],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: LOCALE_ID, useValue: 'fr' },
+        {
+          provide: TerritoireService,
+          useValue: {
+            villes: signal([{ id: 'vi_abidjan', nom: 'Abidjan' }]),
+            charger: () => Promise.resolve(),
+          },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(ImportListeTableur);
+    const page = fixture.componentInstance;
+    page['ville'] = PLUSIEURS_VILLES;
+    page['premierJour'] = '2026-10-31';
+    page['dernierJour'] = '2026-11-06';
+    page['fichier'].set(new File(['nom\n'], 'interieur.csv', { type: 'text/csv' }));
+    fixture.detectChanges();
+    await stable();
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    bouton('Simuler')!.click();
+    await fixture.whenStable();
+    http.expectOne(urlImport).flush({ success: true, data: bilan({ tours: villes }) });
+    await stable();
+    bouton('Importer en brouillon')!.click();
+    await fixture.whenStable();
+    http
+      .expectOne(urlImport)
+      .flush({ success: true, data: bilan({ simulation: false, tours: villes }) });
+    await stable();
+  });
+
+  afterEach(() => {
+    http.verify();
+    vi.restoreAllMocks();
+  });
+
+  it('publie les brouillons un par un, garde les refusés en ocre avec la cause', async () => {
+    // Korhogo était déjà publié : seuls Bouaké et Man sont à publier.
+    expect(bouton('Publier les 2 tours')).toBeDefined();
+    bouton('Publier les 2 tours')!.click();
+    expect(window.confirm).toHaveBeenLastCalledWith(
+      expect.stringMatching(
+        /^Publier les 2 tours du sam\. 31 oct\. .* L’app les affichera aussitôt\.$/,
+      ),
+    );
+
+    await stable();
+    http.expectOne(urlPublier('tg_bouake')).flush({ success: true, data: { id: 'tg_bouake' } });
+    await stable();
+    http.expectOne(urlPublier('tg_man')).flush(
+      {
+        success: false,
+        error: {
+          code: 'CONFLICT',
+          message: 'Ce tour de garde chevauche un tour déjà publié.',
+          details: {
+            tours: ['Chevauche le tour publié du 31/10/2026 08:00 au 07/11/2026 08:00 (UTC).'],
+          },
+        },
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await stable();
+
+    expect(texte()).toContain(
+      '1 tour publié · 1 resté en brouillon · 1 déjà publié. Ouvrez chaque tour en ocre pour le corriger.',
+    );
+    const lignes = [...racine().querySelectorAll('li')]
+      .slice(-3)
+      .map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
+    expect(lignes).toEqual([
+      'Bouaké : publié.',
+      'Man : resté en brouillon. Chevauche le tour publié du 31/10/2026 08:00 au 07/11/2026 08:00 (UTC).',
+      'Korhogo : déjà publié, non modifié.',
+    ]);
+    // La dernière ligne « Man » : celle du résultat, sous le résumé de l'import.
+    const man = [...racine().querySelectorAll('li')]
+      .filter((li) => li.textContent?.includes('Man'))
+      .at(-1)!;
+    expect(man.className).toContain('text-ocre');
+    expect(man.querySelector('a')?.getAttribute('href')).toBe('/gardes/tg_man');
+    expect(bouton('Publier les')).toBeUndefined();
+  });
+
+  it('ne publie rien si la confirmation est refusée', async () => {
+    vi.mocked(window.confirm).mockReturnValue(false);
+    bouton('Publier les 2 tours')!.click();
+    await stable();
+    http.expectNone((r) => r.url.endsWith('/publier'));
+    expect(bouton('Publier les 2 tours')).toBeDefined();
+  });
+});
