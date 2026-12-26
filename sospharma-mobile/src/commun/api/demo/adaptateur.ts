@@ -202,6 +202,7 @@ function versResume(p: PharmacieDemo, depuis: { latitude: number; longitude: num
     marche_min: distance === null ? null : marcheMinutes(distance),
     // Démo : aucune photo de façade (pastille de statut à la place de la vignette).
     photo_url: null,
+    vignette_url: null,
   };
 }
 
@@ -479,6 +480,7 @@ function doublonsAutour(ici: { latitude: number; longitude: number }): Pharmacie
       marche_min: 1,
       verifiee_le: f.verifiee ? '2026-09-02T08:00:00Z' : null,
       photo_url: null,
+      vignette_url: null,
     };
   });
 }

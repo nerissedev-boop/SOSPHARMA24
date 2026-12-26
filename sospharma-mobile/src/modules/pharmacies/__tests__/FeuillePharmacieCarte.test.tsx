@@ -67,6 +67,16 @@ describe('Aperçu posé sur la carte : la carte « la plus proche », variante c
     expect(screen.getByText('Pharmacie Gazelle')).toBeTruthy();
   });
 
+  it('charge la vignette de l’API ; la grande photo pour une liste en cache d’une version précédente', async () => {
+    const photo_url = 'https://exemple.ci/facade.jpg';
+    const vignette_url = 'https://exemple.ci/facade-vignette.jpg';
+    const { unmount } = await rendreFeuille({ ...pharmacie, photo_url, vignette_url }).rendu;
+    expect(screen.getByTestId('apercu-carte-vignette')).toHaveProp('source', { uri: vignette_url });
+    await unmount();
+    await rendreFeuille({ ...pharmacie, photo_url }).rendu;
+    expect(screen.getByTestId('apercu-carte-vignette')).toHaveProp('source', { uri: photo_url });
+  });
+
   it('sans photo : pas de vignette', async () => {
     await rendreFeuille(pharmacie).rendu;
     expect(screen.queryByTestId('apercu-carte-vignette')).toBeNull();

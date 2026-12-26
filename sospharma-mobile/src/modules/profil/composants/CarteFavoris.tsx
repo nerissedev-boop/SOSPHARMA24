@@ -43,7 +43,7 @@ export function CarteFavoris({ style }: { style?: StyleProp<ViewStyle> }) {
           libelleStatut={libelleStatut(p, fuseau, 'liste', maintenant)}
           ton={tonAffiche(p, fuseau, maintenant)}
           distanceM={p.distance_m}
-          photoUrl={p.photo_url}
+          photoUrl={p.vignette_url ?? p.photo_url}
           positionAConfirmer={p.latitude === null}
           positionApproximative={positionApproximative(p)}
           onPress={() => router.push({ pathname: '/pharmacie/[id]', params: { id: p.id } })}

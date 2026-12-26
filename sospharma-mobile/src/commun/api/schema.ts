@@ -135,6 +135,12 @@ export type PharmacieResume = {
   marche_min: number | null;
   /** Photo de façade (relevé terrain validé), présente aussi dans les listes et le tour de garde. */
   photo_url: string | null;
+  /**
+   * Même photo en 320 px de large, pour les petits formats (aperçu de la Carte, Favoris) ; la grande
+   * photo si l'API n'a pas de vignette. Absente des listes mises en cache par une version précédente :
+   * lire `vignette_url ?? photo_url`.
+   */
+  vignette_url?: string | null;
 };
 
 /** Un numéro de la fiche publique (GET /pharmacies/{id}), le principal en premier. */

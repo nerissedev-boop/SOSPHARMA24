@@ -69,6 +69,24 @@ describe('traduction des réponses de l’API', () => {
     expect(data).toEqual(expect.objectContaining({ id: 'ph_test01', ville: 'Abidjan', services: expect.any(Array), photo_url: null, note: null }));
   });
 
+  it('vignette de la façade ; sans vignette ou avec une ancienne API, la grande photo', async () => {
+    const [premiere] = (proches as { data: Record<string, unknown>[] }).data;
+    const facade = 'https://exemple.test/facade.jpg';
+    const vignette = 'https://exemple.test/facade-vignette.jpg';
+    const reponse = {
+      ...proches,
+      data: [
+        { ...premiere, photo_facade: facade, photo_vignette: vignette },
+        { ...premiere, photo_facade: facade, photo_vignette: null },
+        { ...premiere, photo_facade: facade },
+        { ...premiere, photo_facade: null, photo_vignette: null },
+      ],
+    };
+    const { data } = await lire<PharmacieResume[]>(reponse, '/pharmacies/proches');
+    expect(data.map((p) => p.vignette_url)).toEqual([vignette, facade, facade, null]);
+    expect(data[0]?.photo_url).toBe(facade);
+  });
+
   it('fiche : garde tous les numéros donnés par l’API (sinon la fiche n’en montre qu’un)', async () => {
     const telephones = [
       { numero: '+2250707903682', principal: true, whatsapp: false },

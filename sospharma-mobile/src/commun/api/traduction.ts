@@ -59,6 +59,8 @@ export type PharmacieApi = {
   marche_min: number | null;
   verifiee_le?: string | null;
   photo_facade?: string | null;
+  /** JPEG de 320 px de large ; null si la photo n'en a pas, absent avant le déploiement de l'API qui les crée. */
+  photo_vignette?: string | null;
   assurances?: AssurancePharmacie[];
   accepte_mes_assurances?: boolean | null;
   services?: string[];
@@ -125,6 +127,7 @@ export function depuisPharmacieApi(p: PharmacieApi): Pharmacie {
     verifiee_le: p.verifiee_le ?? null,
     note: p.note ?? null,
     photo_url: p.photo_facade ?? null,
+    vignette_url: p.photo_vignette ?? p.photo_facade ?? null,
     ...(p.telephones ? { telephones: p.telephones.map((t) => ({ numero: t.numero, principal: t.principal, whatsapp: t.whatsapp })) } : {}),
   };
 }

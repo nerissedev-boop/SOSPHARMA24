@@ -73,6 +73,22 @@ describe('Écran Profil (piste A)', () => {
     expect(mockRouteur.push).toHaveBeenCalledWith({ pathname: '/pharmacie/[id]', params: { id: 'ph_0101' } });
   });
 
+  it('favoris : vignette de l’API, ou la grande photo pour une liste en cache d’une version précédente', async () => {
+    const r = await api.lireFavoris(null);
+    if (!r.success) throw new Error(r.error.message);
+    const [premier, second] = r.data;
+    const photo_url = 'https://exemple.test/facade.jpg';
+    const vignette_url = 'https://exemple.test/facade-vignette.jpg';
+    const client = creerClientTest();
+    client.setQueryData(api.clesProfil.favoris, [
+      { ...premier, id: 'ph_1', photo_url, vignette_url },
+      { ...second, id: 'ph_2', photo_url, vignette_url: undefined },
+    ]);
+    await rendre(<Profil />, { client });
+    expect(await screen.findByTestId('favori-ph_1-vignette')).toHaveProp('source', { uri: vignette_url });
+    expect(screen.getByTestId('favori-ph_2-vignette')).toHaveProp('source', { uri: photo_url });
+  });
+
   it('aucun favori : invite à en ajouter depuis la fiche', async () => {
     const client = creerClientTest();
     client.setQueryData(api.clesProfil.favoris, []);
