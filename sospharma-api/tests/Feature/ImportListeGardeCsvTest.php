@@ -164,6 +164,26 @@ it('n\'écrit rien en simulation et annonce le brouillon à remplacer', function
         ->assertJsonPath('data.tour.tour', $tour->id_public);
 });
 
+it('signale une fiche désactivée, qui bloque le tour jusqu\'à sa réactivation', function (): void {
+    $this->lagunes->update(['actif' => false]);
+
+    $bilan = importerListeCsv()->assertCreated()->json('data');
+    $ligne = collect($bilan['lignes'])->firstWhere('pharmacie.id', $this->lagunes->id_public);
+    $tour = "/api/v1/admin/tours-garde/{$bilan['tour']['tour']}";
+    $blocages = fn (): array => collect($this->postJson("{$tour}/controler")->assertOk()->json('data.problemes'))
+        ->where('type', 'pharmacie_inconnue')->values()->all();
+
+    // L'import ne réactive rien de lui-même.
+    expect($ligne['desactivee'])->toBeTrue()
+        ->and($this->lagunes->fresh()->actif)->toBeFalse()
+        ->and($blocages())->toHaveCount(1);
+
+    $this->patchJson("/api/v1/admin/pharmacies/{$this->lagunes->id_public}", ['actif' => true])->assertOk();
+
+    expect($this->lagunes->fresh()->actif)->toBeTrue()
+        ->and($blocages())->toBe([]);
+});
+
 it('laisse de côté les lignes retirées dans l\'aperçu', function (): void {
     importerListeCsv(['exclure' => [6]])->assertCreated()
         ->assertJsonPath('data.retirees', 1)

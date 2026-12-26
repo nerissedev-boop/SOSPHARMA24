@@ -101,6 +101,8 @@ it('ignore un homonyme désactivé, mais reconnaît une fiche désactivée seule
         ->and($bilan['lignes'][0]['pharmacie']['id'])->toBe('ph_marche2')
         ->and($bilan['lignes'][1]['action'])->toBe('mettre_a_jour')
         ->and($bilan['lignes'][1]['pharmacie']['id'])->toBe('ph_etoile')
+        ->and($bilan['lignes'][0]['desactivee'])->toBeFalse()
+        ->and($bilan['lignes'][1]['desactivee'])->toBeTrue()
         ->and($bilan['creees'])->toBe(0);
 });
 

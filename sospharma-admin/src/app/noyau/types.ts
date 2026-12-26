@@ -230,6 +230,8 @@ export interface LigneImportPharmacie {
   nom: string;
   action: 'creer' | 'mettre_a_jour' | 'inchangee' | 'ambigue' | 'erreur' | 'retiree';
   pharmacie: Reference | null;
+  /** Fiche reconnue mais désactivée ; absent des anciennes versions de l'API et des lignes sans fiche. */
+  desactivee?: boolean;
   methode: 'id' | 'telephone' | 'nom' | null;
   changements: string[];
   messages: string[];

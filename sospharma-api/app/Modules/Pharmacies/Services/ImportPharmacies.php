@@ -291,6 +291,8 @@ final class ImportPharmacies
             return [
                 'action' => $changements === [] ? self::INCHANGEE : self::METTRE_A_JOUR,
                 'pharmacie' => self::resume($fiche),
+                // L'écran propose de la réactiver (PATCH /admin/pharmacies/{id}) : l'import ne le fait jamais seul.
+                'desactivee' => ! $fiche->actif,
                 'methode' => $methode,
                 'changements' => $changements,
                 'avant' => self::avant($fiche, $changements),

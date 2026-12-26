@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -117,6 +117,65 @@ describe('ImportPharmacies, aperçu des numéros', () => {
     );
     expect(corrige.className).toContain('text-ocre');
     expect(position.className).toContain('text-texte-2');
+  });
+
+  describe('fiche désactivée', () => {
+    const desactivee = () =>
+      ligne({
+        action: 'inchangee',
+        pharmacie: { id: 'ph_etoile', nom: 'Pharmacie de l’Étoile' },
+        desactivee: true,
+        messages: ['Fiche désactivée : elle reste masquée dans l’app.'],
+      });
+    const bouton = (racine: HTMLElement) =>
+      racine.querySelector<HTMLButtonElement>('button[aria-label^="Réactiver la fiche"]');
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('se réactive depuis sa ligne, après confirmation', async () => {
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const racine = await afficher([desactivee()]);
+      bouton(racine)!.click();
+
+      const requete = TestBed.inject(HttpTestingController).expectOne(
+        (r) => r.method === 'PATCH' && r.url.endsWith('/admin/pharmacies/ph_etoile'),
+      );
+      expect(requete.request.body).toEqual({ actif: true });
+      requete.flush({ success: true, data: {} });
+      await new Promise((suite) => setTimeout(suite));
+      await fixture.whenStable();
+
+      expect(bouton(racine)).toBeNull();
+      expect(racine.textContent).toContain('Fiche réactivée');
+      expect(racine.textContent).not.toContain('Fiche désactivée');
+    });
+
+    it('n’envoie rien sans confirmation, et garde le bouton après une erreur', async () => {
+      const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      const http = TestBed.inject(HttpTestingController);
+      const racine = await afficher([desactivee()]);
+      bouton(racine)!.click();
+      http.expectNone((r) => r.method === 'PATCH');
+
+      confirmation.mockReturnValue(true);
+      bouton(racine)!.click();
+      http
+        .expectOne((r) => r.method === 'PATCH')
+        .flush(
+          { success: false, error: { code: 'ACTION_INTERDITE', message: 'Action refusée.' } },
+          { status: 403, statusText: 'Forbidden' },
+        );
+      await new Promise((suite) => setTimeout(suite));
+      await fixture.whenStable();
+
+      expect(racine.textContent).toContain('Action refusée.');
+      expect(bouton(racine)!.disabled).toBe(false);
+    });
+
+    it('ne propose rien pour une fiche active', async () => {
+      const racine = await afficher([{ ...desactivee(), desactivee: false, messages: [] }]);
+      expect(bouton(racine)).toBeNull();
+    });
   });
 
   it('se contente du premier numéro avec une API qui ne renvoie pas encore la liste', async () => {

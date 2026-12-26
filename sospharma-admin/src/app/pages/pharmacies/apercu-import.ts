@@ -1,8 +1,10 @@
-import { Component, computed, input, model, output } from '@angular/core';
+import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule, RotateCcw, X } from 'lucide-angular';
+import { firstValueFrom } from 'rxjs';
+import { ApiService, messageErreur } from '../../noyau/api.service';
 import { telephoneLisible } from '../../noyau/libelles';
-import { BilanImportPharmacies, LigneImportPharmacie } from '../../noyau/types';
+import { BilanImportPharmacies, LigneImportPharmacie, Reference } from '../../noyau/types';
 
 export type FiltreApercu = 'toutes' | 'creer' | 'mettre_a_jour' | 'inchangee' | 'a_regarder';
 
@@ -70,9 +72,13 @@ export function telechargerModele(): void {
   URL.revokeObjectURL(url);
 }
 
+/** Message de l'API sur une fiche désactivée : il ne vaut plus une fois la fiche réactivée ici. */
+const FICHE_DESACTIVEE = /^Fiche désactivée/;
+
 /**
  * Aperçu ligne par ligne d'un import de tableur au format de l'annuaire (pharmacies, liste de garde) :
  * filtres, résultat de chaque ligne, numéros lus, et bouton pour retirer une ligne avant l'enregistrement.
+ * Une fiche reconnue mais désactivée peut être réactivée sur sa ligne, avant ou après l'enregistrement.
  * Le titre et les compteurs de l'écran se placent dans la balise, à gauche des filtres.
  */
 @Component({
@@ -150,6 +156,24 @@ export function telechargerModele(): void {
                       ({{ methode(l.methode) }})
                     }
                   </div>
+                  @if (l.desactivee) {
+                    @if (reactivees().has(l.pharmacie.id)) {
+                      <p class="mt-1 text-xs text-marque-fonce" role="status">Fiche réactivée</p>
+                    } @else {
+                      <button
+                        type="button"
+                        class="mt-1 rounded-full bg-surface px-2 py-0.5 text-xs hover:bg-filet"
+                        [disabled]="enCours() !== null"
+                        [attr.aria-label]="'Réactiver la fiche ' + l.pharmacie.nom"
+                        (click)="reactiver(l.pharmacie)"
+                      >
+                        {{ enCours() === l.pharmacie.id ? 'Réactivation…' : 'Réactiver la fiche' }}
+                      </button>
+                      @if (echec()?.id === l.pharmacie.id) {
+                        <p class="mt-1 text-xs text-ocre" role="alert">{{ echec()?.message }}</p>
+                      }
+                    }
+                  }
                 }
               </td>
               <td>
@@ -187,7 +211,7 @@ export function telechargerModele(): void {
                 @for (a of autres(l); track a) {
                   <div>{{ a }}</div>
                 }
-                @for (m of l.messages; track $index) {
+                @for (m of messages(l); track $index) {
                   <div [class]="classeMessage(l, m)">{{ m }}</div>
                 }
               </td>
@@ -205,6 +229,8 @@ export function telechargerModele(): void {
   `,
 })
 export class ApercuImport {
+  private readonly api = inject(ApiService);
+
   readonly bilan = input.required<BilanImportPharmacies>();
   /** Numéros des lignes retirées à la main ; l'écran les envoie dans `exclure[]`. */
   readonly retirees = input<ReadonlySet<number>>(new Set());
@@ -226,8 +252,39 @@ export class ApercuImport {
     return lignes.filter((l) => l.action === f);
   });
 
+  /** Identifiants des fiches réactivées ici ; ils restent justes d'une simulation à l'autre. */
+  protected readonly reactivees = signal<ReadonlySet<string>>(new Set());
+  protected readonly enCours = signal<string | null>(null);
+  protected readonly echec = signal<{ id: string; message: string } | null>(null);
+
   protected readonly X = X;
   protected readonly RotateCcw = RotateCcw;
+
+  /** Écrit tout de suite, même pendant l'aperçu : d'où la confirmation. */
+  protected async reactiver(fiche: Reference): Promise<void> {
+    if (
+      !confirm(
+        `Réactiver « ${fiche.nom} » ? Elle sera de nouveau visible dans l’app tout de suite. Vérifiez qu’elle est ouverte et que ce n’est pas un doublon.`,
+      )
+    )
+      return;
+    this.enCours.set(fiche.id);
+    this.echec.set(null);
+    try {
+      await firstValueFrom(this.api.patch(`admin/pharmacies/${fiche.id}`, { actif: true }));
+      this.reactivees.update((avant) => new Set(avant).add(fiche.id));
+    } catch (e) {
+      this.echec.set({ id: fiche.id, message: messageErreur(e) });
+    } finally {
+      this.enCours.set(null);
+    }
+  }
+
+  protected messages(l: LigneImportPharmacie): string[] {
+    return l.pharmacie && this.reactivees().has(l.pharmacie.id)
+      ? l.messages.filter((m) => !FICHE_DESACTIVEE.test(m))
+      : l.messages;
+  }
 
   protected retirable(l: LigneImportPharmacie): boolean {
     return this.retirables().includes(l.action);
