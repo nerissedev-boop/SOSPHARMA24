@@ -57,6 +57,8 @@ class PharmacieListeResource extends JsonResource
             'marche_min' => $distance !== null ? Distance::marcheMinutes($distance) : null,
             'verifiee_le' => Dates::iso($p->verifiee_le),
             'photo_facade' => $p->urlPhotoFacade(),
+            // 320 px, pour l'aperçu de la carte et les favoris ; null si la photo n'en a pas.
+            'photo_vignette' => $p->urlPhotoVignette(),
             // Tableau de {id, nom, type, tiers_payant} ; l'app affiche 3 puces puis « + N autres ».
             'assurances' => AssurancesAppareil::presenter($p),
             // Vrai ou faux si l'appareil (X-Device-Token) a enregistré ses assurances, sinon null.

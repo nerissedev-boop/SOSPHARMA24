@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Commun\Fichiers\PhotosFacadesPubliques;
 use App\Commun\Securite\Role;
 use App\Modules\Pharmacies\Enums\TypeAssurance;
 use App\Modules\Pharmacies\Models\Pharmacie;
@@ -158,7 +159,7 @@ describe('validation par l\'équipe', function (): void {
             ->and($pharmacie->assurances->pluck('slug')->all())->toBe(['cmu'])
             ->and((bool) $pharmacie->assurances->first()->pivot->tiers_payant)->toBeTrue()
             ->and($pharmacie->photo_facade)->not->toBeNull();
-        Storage::disk('public')->assertExists((string) $pharmacie->photo_facade);
+        Storage::disk('public')->assertExists([(string) $pharmacie->photo_facade, (string) PhotosFacadesPubliques::vignette((string) $pharmacie->photo_facade)]);
 
         $releve = Releve::query()->where('id_public', $id)->sole();
         expect($releve->pharmacie_id)->toBe($pharmacie->id)

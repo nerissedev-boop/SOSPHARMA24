@@ -6,6 +6,7 @@ namespace App\Modules\Releves\Services;
 
 use App\Commun\Erreurs\ServiceExterneIndisponible;
 use App\Commun\Fichiers\ImageSansMetadonnees;
+use App\Commun\Fichiers\PhotosFacadesPubliques;
 use App\Modules\Releves\Enums\StatutReleve;
 use App\Modules\Releves\Enums\TypePhoto;
 use App\Modules\Releves\Exceptions\PhotoIntrouvable;
@@ -28,9 +29,7 @@ final class PhotosReleves
 
     public const DOSSIER_PRIVE = 'releves';
 
-    public const DISQUE_PUBLIC = 'public';
-
-    public const DOSSIER_PUBLIC = 'pharmacies/facades';
+    public function __construct(private readonly PhotosFacadesPubliques $publiques) {}
 
     public function enregistrer(Releve $releve, TypePhoto $type, UploadedFile $fichier): PhotoReleve
     {
@@ -79,42 +78,39 @@ final class PhotosReleves
             });
         } catch (Throwable $e) {
             // La base n'a pas suivi : on ne laisse pas de fichier orphelin.
-            $this->supprimer(self::DISQUE_PRIVE, $chemin);
+            $this->supprimer($chemin);
 
             throw $e;
         }
 
         if ($ancienChemin !== null && $ancienChemin !== $chemin) {
-            $this->supprimer(self::DISQUE_PRIVE, $ancienChemin);
+            $this->supprimer($ancienChemin);
         }
 
         return $photo;
     }
 
     /**
-     * Copie publique de la photo (façade validée).
+     * Copie publique de la photo (façade validée), réduite et accompagnée de sa vignette.
      *
      * @return string chemin sur le disque public
      */
     public function publier(PhotoReleve $photo, string $idPublicPharmacie): string
     {
-        $cible = self::DOSSIER_PUBLIC.'/'.$idPublicPharmacie.'-'.bin2hex(random_bytes(6)).'.'.pathinfo($photo->chemin, PATHINFO_EXTENSION);
-
         try {
             $contenu = Storage::disk(self::DISQUE_PRIVE)->get($photo->chemin);
-            $ecrit = $contenu !== null && Storage::disk(self::DISQUE_PUBLIC)->put($cible, $contenu);
         } catch (Throwable $e) {
-            Log::error('Publication de la photo de façade impossible', ['photo' => $photo->id_public, 'erreur' => $e->getMessage()]);
+            Log::error('Lecture de la photo de façade impossible', ['photo' => $photo->id_public, 'erreur' => $e->getMessage()]);
 
             throw new ServiceExterneIndisponible('La photo de façade n\'a pas pu être publiée. Réessayez.', null, $e);
         }
-        if (! $ecrit) {
-            Log::error('Publication de la photo de façade impossible (fichier absent ou écriture refusée)', ['photo' => $photo->id_public]);
+        if ($contenu === null) {
+            Log::error('Publication de la photo de façade impossible (fichier absent)', ['photo' => $photo->id_public]);
 
             throw new ServiceExterneIndisponible('La photo de façade n\'a pas pu être publiée. Réessayez.');
         }
 
-        return $cible;
+        return $this->publiques->enregistrer($contenu, pathinfo($photo->chemin, PATHINFO_EXTENSION), $idPublicPharmacie);
     }
 
     /** @return array{chemin: string, type: string} pour servir le fichier privé à l'équipe */
@@ -136,16 +132,16 @@ final class PhotosReleves
 
     public function supprimerPublic(string $chemin): void
     {
-        $this->supprimer(self::DISQUE_PUBLIC, $chemin);
+        $this->publiques->supprimer($chemin);
     }
 
     /** Suppression non bloquante : un échec est journalisé, le fichier reste à nettoyer. */
-    private function supprimer(string $disque, string $chemin): void
+    private function supprimer(string $chemin): void
     {
         try {
-            Storage::disk($disque)->delete($chemin);
+            Storage::disk(self::DISQUE_PRIVE)->delete($chemin);
         } catch (Throwable $e) {
-            Log::warning('Fichier non supprimé', ['disque' => $disque, 'chemin' => $chemin, 'erreur' => $e->getMessage()]);
+            Log::warning('Fichier non supprimé', ['chemin' => $chemin, 'erreur' => $e->getMessage()]);
         }
     }
 }

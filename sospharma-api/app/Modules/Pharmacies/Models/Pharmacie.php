@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Pharmacies\Models;
 
+use App\Commun\Fichiers\PhotosFacadesPubliques;
 use App\Commun\Modeles\AIdentifiantPublic;
 use App\Modules\Comptes\Models\User;
 use App\Modules\Territoire\Models\Ville;
@@ -151,6 +152,14 @@ class Pharmacie extends Model
     public function urlPhotoFacade(): ?string
     {
         return $this->photo_facade !== null ? Storage::disk('public')->url($this->photo_facade) : null;
+    }
+
+    /** Petite image (320 px) pour les listes ; null pour une photo d'avant la décision 76. */
+    public function urlPhotoVignette(): ?string
+    {
+        $chemin = $this->photo_facade !== null ? PhotosFacadesPubliques::vignette($this->photo_facade) : null;
+
+        return $chemin !== null ? Storage::disk('public')->url($chemin) : null;
     }
 
     /** Faux tant que la position n'a pas été relevée : ni distance, ni carte, ni itinéraire. */

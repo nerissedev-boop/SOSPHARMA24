@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Commun\Fichiers\PhotosFacadesPubliques;
 use App\Modules\Comptes\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 /**
@@ -38,7 +38,7 @@ class RetirerDonneesTest extends Command
 
     private const NOM_ADMIN_TEST = 'Admin de test';
 
-    public function handle(): int
+    public function handle(PhotosFacadesPubliques $photos): int
     {
         $simulation = (bool) $this->option('simulation');
         $inventaire = $this->inventaire();
@@ -70,7 +70,9 @@ class RetirerDonneesTest extends Command
         }
 
         // Après la transaction seulement : une photo n'est supprimée que si sa fiche l'est.
-        Storage::disk('public')->delete($inventaire['photos']);
+        foreach ($inventaire['photos'] as $photo) {
+            $photos->supprimer($photo);
+        }
 
         Log::warning('Données de test retirées', [
             'tables' => array_map(fn (array $l): int => $l['nombre'], $inventaire['tables']),
