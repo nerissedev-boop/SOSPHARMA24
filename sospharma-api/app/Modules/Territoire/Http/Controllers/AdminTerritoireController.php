@@ -21,6 +21,7 @@ use App\Modules\Territoire\Http\Resources\ZoneAdminResource;
 use App\Modules\Territoire\Models\Pays;
 use App\Modules\Territoire\Models\Ville;
 use App\Modules\Territoire\Models\Zone;
+use App\Modules\Territoire\Services\CatalogueVilles;
 use App\Modules\Territoire\Services\GestionVilles;
 use App\Modules\Territoire\Services\ImportZones;
 use App\Modules\Territoire\Services\IndicateursVilles;
@@ -79,13 +80,17 @@ class AdminTerritoireController extends Controller
         return ApiResponse::paginated($page);
     }
 
-    public function creerVille(EnregistrerVilleRequest $request): JsonResponse
+    /** GET /admin/villes/catalogue?pays=CI : villes connues à créer, avec leur centre (formulaire du back-office). */
+    public function catalogueVilles(Request $request, CatalogueVilles $catalogue): JsonResponse
     {
-        $donnees = $request->validated();
-        $donnees['pays_id'] = Pays::query()->where('code', $donnees['pays'])->value('id');
-        unset($donnees['pays']);
+        $pays = $request->validate(['pays' => ['required', 'string', 'exists:pays,code']])['pays'];
 
-        return ApiResponse::created(new VilleResource(Ville::query()->create($donnees)->load('pays')));
+        return ApiResponse::ok($catalogue->aCreer($pays));
+    }
+
+    public function creerVille(EnregistrerVilleRequest $request, GestionVilles $gestion): JsonResponse
+    {
+        return ApiResponse::created(new VilleResource($gestion->creer($request->validated(), $request->compte())->load('pays')));
     }
 
     public function modifierVille(EnregistrerVilleRequest $request, Ville $ville, GestionVilles $gestion): JsonResponse

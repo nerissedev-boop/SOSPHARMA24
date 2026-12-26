@@ -46,12 +46,12 @@ function importerListeVilles(array $donnees = [], string $contenu = LISTE_VILLES
     ], ['Accept' => 'application/json']);
 }
 
-it('crée les 30 villes de l\'intérieur « bientôt », sans toucher une ville déjà réglée', function (): void {
+it('crée les 33 villes de l\'intérieur « bientôt », sans toucher une ville déjà réglée', function (): void {
     $this->bouake->update(['statut' => StatutVille::Ouverte, 'latitude' => 7.7]);
 
     $this->seed(VillesInterieurSeeder::class);
 
-    expect(Ville::query()->where('nom', '!=', 'Abidjan')->count())->toBe(30)
+    expect(Ville::query()->where('nom', '!=', 'Abidjan')->count())->toBe(33)
         ->and(Ville::query()->where('nom', 'Yamoussoukro')->value('statut'))->toBe(StatutVille::Bientot)
         ->and($this->bouake->fresh()->statut)->toBe(StatutVille::Ouverte)
         ->and((float) $this->bouake->fresh()->latitude)->toBe(7.7);
@@ -152,4 +152,25 @@ it('exige la colonne commune quand aucune ville n\'est choisie', function (): vo
     importerListeVilles([], "nom;telephone\nPharmacie A;07 00 00 00 01\n")
         ->assertStatus(422)
         ->assertJsonPath('error.code', 'VALIDATION_FAILED');
+});
+
+it('regroupe les villes inconnues : une à créer, une mal écrite, corrigée sans toucher au fichier', function (): void {
+    $csv = "nom;commune;telephone\nPharmacie A;Séguéla;07 00 00 00 11\nPharmacie B;SEGUELA;07 00 00 00 12\n"
+        ."Pharmacie C;Yamoussokro;07 00 00 00 13\nPharmacie D;Tabou;07 00 00 00 14\n";
+
+    $bilan = importerListeVilles(['simulation' => '1'], $csv)->assertOk()->json('data');
+    // Tabou est une vraie ville, pas une faute pour Dabou.
+    expect($bilan['villes_inconnues'])->toBe([
+        ['nom' => 'Séguéla', 'lignes' => 2, 'suggestion' => null],
+        ['nom' => 'Yamoussokro', 'lignes' => 1, 'suggestion' => 'Yamoussoukro'],
+        ['nom' => 'Tabou', 'lignes' => 1, 'suggestion' => null],
+    ]);
+
+    test()->postJson('/api/v1/admin/villes', ['pays' => 'CI', 'nom' => 'Séguéla', 'statut' => 'bientot', 'latitude' => 7.9614, 'longitude' => -6.6702])->assertCreated();
+    $bilan = importerListeVilles(['remplacer_villes' => [['de' => 'Yamoussokro', 'par' => 'Yamoussoukro']]], $csv)->assertCreated()->json('data');
+
+    expect(array_column($bilan['villes_inconnues'], 'nom'))->toBe(['Tabou'])
+        ->and(collect($bilan['tours'])->pluck('gardes', 'ville')->all())->toEqual(['Séguéla' => 2, 'Yamoussoukro' => 1])
+        // Rangées dans la commune de leur ville, sans quoi l'app ne les montrerait pas.
+        ->and(Pharmacie::query()->where('nom', 'like', 'Pharmacie _')->whereNull('zone_id')->count())->toBe(0);
 });

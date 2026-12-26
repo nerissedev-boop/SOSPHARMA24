@@ -11,6 +11,7 @@ use App\Modules\Territoire\Services\ConfigurationPays;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
@@ -58,6 +59,12 @@ class Ville extends Model
     public function zones(): HasMany
     {
         return $this->hasMany(Zone::class);
+    }
+
+    /** Forme qui compare deux noms : ni accents, ni casse, ni tirets (« SAN PEDRO » = « San-Pédro »). */
+    public static function cleNom(string $nom): string
+    {
+        return preg_replace('/[^A-Z0-9]/', '', Str::upper(Str::ascii($nom))) ?? '';
     }
 
     /** Une ville est couverte si elle et son pays sont ouverts et actifs. */

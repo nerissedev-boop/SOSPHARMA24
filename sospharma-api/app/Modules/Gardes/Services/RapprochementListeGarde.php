@@ -10,6 +10,7 @@ use App\Modules\Pharmacies\Models\TelephonePharmacie;
 use App\Modules\Territoire\Enums\TypeZone;
 use App\Modules\Territoire\Models\Ville;
 use App\Modules\Territoire\Models\Zone;
+use App\Modules\Territoire\Services\CatalogueVilles;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 
@@ -40,7 +41,13 @@ final class RapprochementListeGarde
     /** @var array<string, Collection<int, Pharmacie>> */
     private array $candidats = [];
 
-    public function __construct(private readonly LectureListeGarde $lecture) {}
+    /** @var array<string, string> clé de nom → nom en base, rempli par sections() */
+    private array $nomsSections = [];
+
+    public function __construct(
+        private readonly LectureListeGarde $lecture,
+        private readonly CatalogueVilles $catalogue,
+    ) {}
 
     /** @return array{0: ListeGardeLue, 1: list<PharmacieRapprochee>} */
     public function analyser(string $texte): array
@@ -64,6 +71,28 @@ final class RapprochementListeGarde
     public function section(string $nom): ?array
     {
         return $this->sections()[LectureListeGarde::cle($nom)] ?? null;
+    }
+
+    /**
+     * Ville ou commune en base dont le nom ne diffère que d'une ou deux lettres : une faute de frappe probable.
+     * Rien si deux noms conviennent aussi bien, ou si le nom lu est celui d'une autre vraie ville.
+     */
+    public function nomRessemblant(string $nom): ?string
+    {
+        $cle = LectureListeGarde::cle($nom);
+        if (strlen($cle) < 5 || $this->catalogue->connait($nom)) {
+            return null;
+        }
+        $this->sections();
+        $distances = array_map(fn (string $connue): int => levenshtein($cle, $connue), array_combine(array_keys($this->nomsSections), array_map('strval', array_keys($this->nomsSections))));
+        asort($distances);
+        $meilleure = array_key_first($distances);
+        if ($meilleure === null || $distances[$meilleure] > (strlen($cle) >= 8 ? 2 : 1)
+            || count(array_keys($distances, $distances[$meilleure], true)) > 1) {
+            return null;
+        }
+
+        return $this->nomsSections[$meilleure];
     }
 
     /**
@@ -194,12 +223,14 @@ final class RapprochementListeGarde
         $sections = [];
         foreach (Ville::query()->where('actif', true)->get(['id', 'nom']) as $ville) {
             $sections[LectureListeGarde::cle($ville->nom)] = ['ville' => $ville->id, 'zone' => null];
+            $this->nomsSections[LectureListeGarde::cle($ville->nom)] = $ville->nom;
         }
         foreach (Zone::query()->where('actif', true)->where('type', TypeZone::Commune->value)->get(['id', 'id_public', 'nom', 'ville_id']) as $zone) {
             $cle = LectureListeGarde::cle($zone->nom);
             if (($sections[$cle]['ville'] ?? null) === $zone->ville_id) {
                 $this->communesDuMemeNom[$zone->ville_id] = $zone;
             }
+            $this->nomsSections[$cle] ??= $zone->nom;
             // Une ville et une commune homonymes : la ville garde la priorité.
             $sections[$cle] ??= ['ville' => $zone->ville_id, 'zone' => $zone->id];
         }

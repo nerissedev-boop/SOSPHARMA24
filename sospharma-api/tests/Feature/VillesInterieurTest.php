@@ -2,16 +2,21 @@
 
 declare(strict_types=1);
 
+use App\Commun\Erreurs\DonneesInvalides;
 use App\Commun\Geo\Distance;
+use App\Commun\Securite\Role;
 use App\Modules\Gardes\Enums\StatutTour;
 use App\Modules\Gardes\Models\TourGarde;
 use App\Modules\Territoire\Enums\StatutVille;
 use App\Modules\Territoire\Enums\TypeZone;
 use App\Modules\Territoire\Models\Ville;
 use App\Modules\Territoire\Models\Zone;
+use App\Modules\Territoire\Services\CatalogueVilles;
+use App\Modules\Territoire\Services\GestionVilles;
 use Database\Seeders\TerritoireSeeder;
 use Database\Seeders\VillesInterieurSeeder;
 use Illuminate\Testing\TestResponse;
+use Laravel\Sanctum\Sanctum;
 
 /*
 | Villes de l'intérieur (décision 69) : chacune reçoit une commune à son nom, un cercle autour de son centre,
@@ -35,7 +40,7 @@ function depuisPosition(float $lat, float $lng): TestResponse
 it('donne à chaque ville de l\'intérieur une seule commune, à son nom, au contour approximatif', function (): void {
     $villes = Ville::query()->where('nom', '!=', 'Abidjan')->with('zones')->get();
 
-    expect($villes)->toHaveCount(30);
+    expect($villes)->toHaveCount(33);
     foreach ($villes as $ville) {
         $commune = $ville->zones->sole();
         $sommet = $commune->contour['coordinates'][0][0];
@@ -181,4 +186,71 @@ it('range les pharmacies sans commune dans la commune unique de leur ville, en s
     $this->artisan('pharmacies:rattacher-commune-unique')
         ->expectsOutputToContain('0 pharmacie(s) sans commune')
         ->assertSuccessful();
+});
+
+describe('création et modification depuis le back-office', function (): void {
+    beforeEach(function (): void {
+        Sanctum::actingAs(creerCompte(Role::Admin));
+        $this->creer = fn (string $nom, float $lat, float $lng): TestResponse => $this->postJson('/api/v1/admin/villes', [
+            'pays' => 'CI', 'nom' => $nom, 'statut' => 'bientot', 'latitude' => $lat, 'longitude' => $lng,
+        ]);
+        $this->rayon = fn (Zone $z): float => Distance::haversine($z->rectangle()->maxLat, (float) $z->centre_lng, (float) $z->centre_lat, (float) $z->centre_lng) / 1000;
+    });
+
+    it('crée la ville avec sa commune, reconnue par sa position', function (): void {
+        $id = ($this->creer)('Séguéla', 7.9614, -6.6702)->assertCreated()->assertJsonPath('data.statut', 'bientot')->json('data.id');
+
+        $commune = Ville::query()->where('id_public', $id)->sole()->zones->sole();
+        expect($commune->nom)->toBe('Séguéla')->and(($this->rayon)($commune))->toEqualWithDelta(10.0, 0.1);
+        depuisPosition(7.9614, -6.6702)->assertStatus(422)->assertJsonPath('error.details.ville.0', $id);
+    });
+
+    it('réduit les deux cercles de villes voisines au lieu de les faire se chevaucher', function (): void {
+        ($this->creer)('N\'Douci', 5.8651, -4.7631)->assertCreated();
+
+        $a = Zone::query()->where('nom', 'N\'Douci')->sole();
+        $b = Zone::query()->where('nom', 'Tiassalé')->sole();
+        $ecart = Distance::haversine((float) $a->centre_lat, (float) $a->centre_lng, (float) $b->centre_lat, (float) $b->centre_lng) / 1000;
+        expect(($this->rayon)($a))->toBeGreaterThan(2.0)
+            ->and(($this->rayon)($a) + ($this->rayon)($b))->toBeLessThan($ecart);
+    });
+
+    it('refuse un doublon à l\'accent près, le nom d\'une commune et une position déjà prise', function (): void {
+        ($this->creer)('BOUAKE', 8.5, -5.5)->assertUnprocessable()->assertJsonPath('error.details.nom.0', 'Bouaké existe déjà.');
+        ($this->creer)('Songon', 8.5, -5.5)->assertUnprocessable()->assertJsonPath('error.details.nom.0', 'Songon est déjà une commune de Abidjan.');
+        ($this->creer)('Ville Test', 7.6950, -5.0300)->assertUnprocessable()->assertJsonValidationErrors('latitude', 'error.details');
+        ($this->creer)('Ville Test', 5.33, -4.31)->assertUnprocessable()->assertJsonValidationErrors('latitude', 'error.details');
+        expect(Ville::query()->where('nom', 'Ville Test')->exists())->toBeFalse();
+    });
+
+    it('renomme et déplace la commune avec la ville, sans toucher un vrai contour', function (): void {
+        $this->patchJson("/api/v1/admin/villes/{$this->bouake->id_public}", ['nom' => 'Bouaké Ville', 'latitude' => 7.75, 'longitude' => -5.03])->assertOk();
+        expect($this->communeBouake->fresh()->nom)->toBe('Bouaké Ville')
+            ->and((float) $this->communeBouake->fresh()->centre_lat)->toEqualWithDelta(7.75, 0.0001);
+
+        $this->communeBouake->fresh()->update(['contour_source' => 'Relevé de la mairie']);
+        $this->patchJson("/api/v1/admin/villes/{$this->bouake->id_public}", ['latitude' => 7.70])->assertOk();
+        expect((float) $this->communeBouake->fresh()->centre_lat)->toEqualWithDelta(7.75, 0.0001);
+    });
+
+    it('propose les villes connues pas encore en base', function (): void {
+        $catalogue = collect($this->getJson('/api/v1/admin/villes/catalogue?pays=CI')->assertOk()->json('data'))->keyBy('nom');
+        expect($catalogue)->toHaveKey('Séguéla')->not->toHaveKey('Bouaké')->not->toHaveKey('Oumé');
+
+        Sanctum::actingAs(creerCompte(Role::EditeurVille, $this->bouake));
+        $this->getJson('/api/v1/admin/villes/catalogue?pays=CI')->assertForbidden();
+    });
+
+    it('accepte toutes les villes du catalogue', function (): void {
+        // Par le service : la route limite le nombre de demandes par minute.
+        $refus = [];
+        foreach (app(CatalogueVilles::class)->aCreer('CI') as $v) {
+            try {
+                app(GestionVilles::class)->creer(['pays' => 'CI', 'nom' => $v['nom'], 'statut' => 'bientot', 'latitude' => $v['centre']['lat'], 'longitude' => $v['centre']['lng']], null);
+            } catch (DonneesInvalides $e) {
+                $refus[] = "{$v['nom']} : {$e->getMessage()}";
+            }
+        }
+        expect($refus)->toBe([]);
+    });
 });

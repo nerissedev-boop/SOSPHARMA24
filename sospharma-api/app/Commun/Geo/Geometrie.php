@@ -76,6 +76,35 @@ final class Geometrie
         return false;
     }
 
+    /**
+     * Distance d'un point au bord le plus proche du contour, en mètres. Projection plane autour du point :
+     * juste à quelques mètres près sur les dizaines de kilomètres d'une commune.
+     *
+     * @param  array<string, mixed>  $geojson
+     */
+    public static function distanceAuBordM(array $geojson, float $lat, float $lng): float
+    {
+        $geometrie = self::normaliser($geojson);
+        $polygones = $geometrie['type'] === 'Polygon' ? [$geometrie['coordinates']] : $geometrie['coordinates'];
+        $mParDegre = 6_371_000 * M_PI / 180;
+        $plan = fn (array $p): array => [((float) $p[0] - $lng) * $mParDegre * cos(deg2rad($lat)), ((float) $p[1] - $lat) * $mParDegre];
+
+        $minimum = INF;
+        foreach ($polygones as $polygone) {
+            foreach ($polygone as $anneau) {
+                for ($i = 1, $n = count($anneau); $i < $n; $i++) {
+                    [$ax, $ay] = $plan($anneau[$i - 1]);
+                    [$bx, $by] = $plan($anneau[$i]);
+                    $longueur2 = ($bx - $ax) ** 2 + ($by - $ay) ** 2;
+                    $t = $longueur2 > 0 ? max(0.0, min(1.0, -($ax * ($bx - $ax) + $ay * ($by - $ay)) / $longueur2)) : 0.0;
+                    $minimum = min($minimum, hypot($ax + $t * ($bx - $ax), $ay + $t * ($by - $ay)));
+                }
+            }
+        }
+
+        return $minimum;
+    }
+
     /** @param array<string, mixed> $geojson */
     public static function rectangleEnglobant(array $geojson): Rectangle
     {

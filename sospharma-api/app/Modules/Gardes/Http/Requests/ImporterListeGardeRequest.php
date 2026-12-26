@@ -27,6 +27,10 @@ class ImporterListeGardeRequest extends ListeGardeRequest
             'simulation' => ['sometimes', 'boolean'],
             'exclure' => ['sometimes', 'array', 'max:5000'],
             'exclure.*' => ['integer', 'min:2'],
+            // Plusieurs villes : nom mal écrit dans le fichier → ville ou commune en base (« Yamoussokro » → « Yamoussoukro »).
+            'remplacer_villes' => ['sometimes', 'array', 'max:50'],
+            'remplacer_villes.*.de' => ['required', 'string', 'max:100'],
+            'remplacer_villes.*.par' => ['required', 'string', 'max:100'],
             // Une seule source à la fois ; un tableur vise une ville (ou celles de sa colonne commune), sans décisions par rang.
             'texte' => ['prohibited'],
             'decisions' => ['prohibited'],

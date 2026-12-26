@@ -83,8 +83,9 @@ final class ImportListeGardeCsv
      * vide ou inconnue est en erreur ; une ville sans aucune pharmacie retenue n'a pas de brouillon.
      *
      * @param  list<int>  $exclure  numéros de ligne retirés dans l'aperçu
+     * @param  array<string, string>  $remplacements  ville mal écrite dans le fichier → nom en base
      * @return array<string, mixed> bilan de l'import des pharmacies (chaque ligne porte `ville`), plus premier_jour,
-     *                              dernier_jour et tours (un par ville)
+     *                              dernier_jour, tours (un par ville) et villes_inconnues (à créer ou à corriger)
      */
     public function importerPlusieursVilles(
         UploadedFile $fichier,
@@ -93,17 +94,29 @@ final class ImportListeGardeCsv
         ?CompteAvecRole $auteur,
         bool $simulation = false,
         array $exclure = [],
+        array $remplacements = [],
     ): array {
         $lignes = LecteurCsv::lire($fichier, self::COLONNES_PLUSIEURS_VILLES);
         $retirees = array_flip($exclure);
+        $corrections = [];
+        foreach ($remplacements as $de => $par) {
+            $corrections[LectureListeGarde::cle((string) $de)] = $par;
+        }
 
         /** @var array<int, list<array{ligne: int, valeurs: array<string, string>}>> $parVille */
         $parVille = [];
         $horsVille = [];
+        /** @var array<string, array{nom: string, lignes: int, suggestion: string|null}> $inconnues */
+        $inconnues = [];
         foreach ($lignes as $ligne) {
             $nom = trim($ligne['valeurs']['commune']);
-            $section = $nom !== '' ? $this->rapprochement->section($nom) : null;
+            $cle = LectureListeGarde::cle($nom);
+            $section = $nom !== '' ? $this->rapprochement->section($corrections[$cle] ?? $nom) : null;
             if ($section === null) {
+                if ($cle !== '' && ! isset($retirees[$ligne['ligne']])) {
+                    $inconnues[$cle] ??= ['nom' => $nom, 'lignes' => 0, 'suggestion' => $this->rapprochement->nomRessemblant($nom)];
+                    $inconnues[$cle]['lignes']++;
+                }
                 $horsVille[] = $this->ligneSansVille($ligne['ligne'], $ligne['valeurs']['nom'], $nom, isset($retirees[$ligne['ligne']]));
 
                 continue;
@@ -111,6 +124,8 @@ final class ImportListeGardeCsv
             // Ville nommée dans la colonne commune : sa commune du même nom (ville de l'intérieur), sinon aucune.
             if ($section['zone'] === null) {
                 $ligne['valeurs']['commune'] = $this->rapprochement->communeDuMemeNom($section['ville'])?->id_public ?? '';
+            } else {
+                $ligne['valeurs']['commune'] = $corrections[$cle] ?? $nom;
             }
             $parVille[$section['ville']][] = $ligne;
         }
@@ -179,6 +194,7 @@ final class ImportListeGardeCsv
             'premier_jour' => $premierJour->toDateString(),
             'dernier_jour' => $dernierJour->toDateString(),
             'tours' => $tours,
+            'villes_inconnues' => array_values($inconnues),
             'lignes' => $toutes,
         ];
     }
@@ -189,7 +205,7 @@ final class ImportListeGardeCsv
         $message = match (true) {
             $retiree => "Retirée avant l'import.",
             $section === '' => 'Ville manquante : remplissez la colonne commune.',
-            default => "Ville ou commune inconnue : {$section}. Créez-la dans Territoire ou corrigez le nom.",
+            default => "Ville ou commune inconnue : {$section}. Créez-la ou corrigez le nom.",
         };
 
         return [

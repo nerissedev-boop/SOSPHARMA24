@@ -21,6 +21,7 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'role:admin,editeur_ville'])
         Route::delete('pays/{pays}', [Admin::class, 'desactiverPays']);
 
         Route::get('villes', [Admin::class, 'listerVilles']);
+        Route::get('villes/catalogue', [Admin::class, 'catalogueVilles']);
         Route::post('villes', [Admin::class, 'creerVille']);
         Route::patch('villes/{ville}', [Admin::class, 'modifierVille']);
         Route::delete('villes/{ville}', [Admin::class, 'desactiverVille']);

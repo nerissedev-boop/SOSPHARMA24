@@ -51,6 +51,7 @@ class AdminListeGardeController extends Controller
                 $request->compte(),
                 $simulation,
                 array_map('intval', (array) $request->validated('exclure', [])),
+                array_column((array) $request->validated('remplacer_villes', []), 'par', 'de'),
             );
 
             return $simulation ? ApiResponse::ok($bilan) : ApiResponse::created($bilan);
