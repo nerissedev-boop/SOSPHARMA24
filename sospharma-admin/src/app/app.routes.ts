@@ -76,6 +76,16 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/villes/villes').then((m) => m.Villes),
       },
       {
+        path: 'releves',
+        title: 'Relevés · SOS Pharma 24',
+        loadComponent: () => import('./pages/releves/releves').then((m) => m.Releves),
+      },
+      {
+        path: 'releves/:id',
+        title: 'Relevé · SOS Pharma 24',
+        loadComponent: () => import('./pages/releves/fiche-releve').then((m) => m.FicheReleve),
+      },
+      {
         path: 'signalements',
         title: 'Signalements · SOS Pharma 24',
         loadComponent: () =>

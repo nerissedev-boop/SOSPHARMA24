@@ -56,7 +56,7 @@ export class TableauBord implements OnInit {
     { texte: 'Signalements à traiter', detail: 'Remontés par les usagers', chemin: 'admin/signalements', parametres: { 'filter[statut]': 'nouveau' }, lien: '/signalements', requete: { statut: 'nouveau' }, valeur: null, urgent: true },
     { texte: 'Messages de support', detail: 'Non traités', chemin: 'admin/support/messages', parametres: { 'filter[statut]': 'nouveau' }, lien: '/support', valeur: null, urgent: true },
     { texte: 'Tours de garde en brouillon', detail: 'À contrôler puis publier', chemin: 'admin/tours-garde', parametres: { 'filter[statut]': 'brouillon' }, lien: '/gardes', requete: { statut: 'brouillon' }, valeur: null, urgent: true },
-    { texte: 'Relevés à valider', detail: 'Agents terrain et usagers (écran à venir)', chemin: 'admin/releves', parametres: { 'filter[statut]': 'envoye' }, lien: null, valeur: null },
+    { texte: 'Relevés à valider', detail: 'Agents terrain et usagers', chemin: 'admin/releves', parametres: { 'filter[statut]': 'envoye' }, lien: '/releves', requete: { statut: 'envoye' }, valeur: null, urgent: true },
     { texte: 'Pharmacies actives', detail: "Dans l'annuaire", chemin: 'admin/pharmacies', parametres: { 'filter[actif]': 1 }, lien: '/pharmacies', valeur: null },
     { texte: 'Pharmacies désactivées', detail: 'Masquées dans l’app', chemin: 'admin/pharmacies', parametres: { 'filter[actif]': 0 }, lien: '/pharmacies', requete: { actif: '0' }, valeur: null },
   ]);

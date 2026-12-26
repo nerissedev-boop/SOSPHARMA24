@@ -67,6 +67,47 @@ export const ORIGINES_TELEPHONE: Record<string, string> = {
   reprise: 'Ancienne fiche',
 };
 
+export const STATUTS_RELEVE: Record<string, string> = {
+  envoye: 'À valider',
+  a_corriger: 'À corriger',
+  valide: 'Validé',
+  rejete: 'Rejeté',
+};
+
+export const TYPES_RELEVE: Record<string, string> = {
+  creation: 'Nouvelle pharmacie',
+  mise_a_jour: 'Mise à jour',
+};
+
+export const ORIGINES_RELEVE: Record<string, string> = {
+  agent: 'Agent terrain',
+  public: 'Usager',
+};
+
+export const PHOTOS_RELEVE: Record<string, string> = {
+  facade: 'Façade',
+  enseigne: 'Enseigne',
+  horaires: 'Horaires affichés',
+};
+
+export const CHAMPS_RELEVE: Record<string, string> = {
+  nom: 'Nom',
+  adresse: 'Adresse',
+  quartier: 'Quartier',
+  telephone: 'Téléphone',
+  whatsapp: 'WhatsApp',
+  h24: 'Ouverte 24h/24',
+  services: 'Services',
+  horaires: 'Horaires',
+  assurances: 'Assurances',
+  position: 'Position',
+};
+
+export function classeStatutReleve(statut: string): string {
+  if (statut === 'valide') return 'pastille-verte';
+  return statut === 'rejete' ? 'pastille-grise' : 'pastille-ocre';
+}
+
 export const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 export function libelle(table: Record<string, string>, cle: string | null | undefined): string {

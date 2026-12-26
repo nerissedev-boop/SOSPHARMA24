@@ -90,6 +90,57 @@ export interface TelephonePharmacie {
   origine: string;
 }
 
+export interface ChampsReleve {
+  nom?: string;
+  adresse?: string;
+  quartier?: string | null;
+  telephone?: string | null;
+  whatsapp?: string | null;
+  /** Noms libres d'assurances absentes du référentiel. */
+  assurances_proposees?: string[];
+}
+
+/** Relevé d'un agent terrain ou proposition d'un usager (GET admin/releves). */
+export interface Releve {
+  id: string;
+  type: 'creation' | 'mise_a_jour';
+  statut: 'envoye' | 'valide' | 'a_corriger' | 'rejete';
+  origine: 'agent' | 'public';
+  commentaire: string | null;
+  ville: Reference | null;
+  position: { lat: number; lng: number };
+  precision_m: number;
+  champs: ChampsReleve;
+  photos: { id: string; type: 'facade' | 'enseigne' | 'horaires' }[];
+  releve_le: string;
+  recu_le: string;
+  traite_le: string | null;
+  agent: Reference | null;
+  /** Proposition d'usager : ce que l'équipe a fait des précédentes du même téléphone. */
+  appareil: { acceptees: number; refusees: number } | null;
+  traite_par: Reference | null;
+}
+
+/** GET admin/releves/{id}. */
+export interface ReleveDetail extends Releve {
+  pharmacie: (Reference & { actif: boolean }) | null;
+  comparaison: {
+    champ: string;
+    avant: unknown;
+    apres: unknown;
+    modifie: boolean;
+    /** Position seulement : distance entre la fiche et le relevé. */
+    ecart_m?: number;
+  }[];
+  /** Pharmacies connues à moins de 100 m. */
+  doublons: (Reference & {
+    telephone: string | null;
+    distance_m: number;
+    actif: boolean;
+    ecarte_par_usager: boolean;
+  })[];
+}
+
 export type StatutSignalement = 'nouveau' | 'traite' | 'rejete';
 
 export interface Signalement {

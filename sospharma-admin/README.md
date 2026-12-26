@@ -64,5 +64,6 @@ src/app/
 - **Pas encore regardé dans un navigateur** : la mise en page et les parcours n'ont été vérifiés qu'à la compilation et par les appels réseau.
 - Import de pharmacies : simulation essayée sur la base locale (Abidjan) le 31 oct. 2026 ; l'enregistrement n'est vérifié que par les tests de l'API.
 - Aucune autre action d'écriture n'a été essayée contre l'API locale : enregistrer une fiche, des horaires, publier un tour, clôturer un signalement, créer un compte, importer pour de vrai.
-- Écrans absents : relevés des agents terrain et propositions des usagers, assurances et propositions d'assurances, territoire (pays, villes, communes, import GeoJSON), import CSV des tours, création d'une pharmacie à la main, rattachement pharmacien ↔ pharmacie, journal des notifications.
+- Relevés (`/releves`, 26 déc. 2026) : écran testé avec une API simulée seulement ; à essayer avec un vrai relevé et ses photos. La correction porte sur le nom, l'adresse, le quartier et les numéros, pas sur les horaires ni les assurances.
+- Écrans absents : assurances et propositions d'assurances, territoire (pays, villes, communes, import GeoJSON), import CSV des tours, création d'une pharmacie à la main, rattachement pharmacien ↔ pharmacie, journal des notifications.
 - Hébergement o2switch : servir `index.html` pour toutes les adresses (règle de réécriture `.htaccess`), sinon un rechargement sur `/pharmacies` donne une 404.
