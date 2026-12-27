@@ -37,9 +37,10 @@ return [
         'photos_releves_par_jour' => 1000,
         // Équipe : photos de façade posées depuis le back-office, par compte.
         'photos_facades_par_jour' => 500,
-        // Usagers sans compte (« Proposer une pharmacie ») : par appareil, et par adresse IP.
+        // Usagers sans compte (« Proposer une pharmacie », « Mettre à jour cette fiche ») : par appareil, et par
+        // adresse IP, large car les abonnés mobiles partagent souvent la même.
         'propositions_par_jour' => 3,
-        'propositions_par_ip' => 10,
+        'propositions_par_ip' => 30,
         'photos_propositions_par_jour' => 10,
     ],
 

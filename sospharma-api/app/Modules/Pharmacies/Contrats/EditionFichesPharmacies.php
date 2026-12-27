@@ -17,7 +17,7 @@ use Carbon\CarbonInterface;
  *   whatsapp (E.164, devient le numéro marqué WhatsApp),
  *   horaires (list<{jour, ouverture, fermeture}>, remplace toutes les plages),
  *   assurances (list<{id: as_…, tiers_payant?: bool, remarque?: string}>, remplace toutes les assurances).
- * Les écritures marquent la fiche « vérifiée maintenant ». Elles doivent être appelées dans la transaction de l'appelant.
+ * Les écritures marquent la fiche « vérifiée maintenant », sauf demande contraire. Elles doivent être appelées dans la transaction de l'appelant.
  * Les coordonnées passées à creer() et mettreAJour() sont tenues pour mesurées sur place (position confirmée).
  */
 interface EditionFichesPharmacies
@@ -33,11 +33,22 @@ interface EditionFichesPharmacies
 
     public function parId(int $id): ?FichePharmacie;
 
+    /**
+     * Identifiant public et nom de plusieurs fiches en une requête (listes).
+     *
+     * @param  list<int>  $ids
+     * @return array<int, array{id: string, nom: string}> par identifiant interne
+     */
+    public function identites(array $ids): array;
+
     /** @param array<string, mixed> $champs */
     public function creer(array $champs, float $lat, float $lng, int $villeId): FichePharmacie;
 
-    /** @param array<string, mixed> $champs */
-    public function mettreAJour(int $pharmacieId, array $champs, ?float $lat = null, ?float $lng = null): FichePharmacie;
+    /**
+     * @param  array<string, mixed>  $champs
+     * @param  bool  $verifiee  faux : la date de vérification de la fiche ne bouge pas (rien n'a été vérifié)
+     */
+    public function mettreAJour(int $pharmacieId, array $champs, ?float $lat = null, ?float $lng = null, bool $verifiee = true): FichePharmacie;
 
     /**
      * Rend publique une photo de façade (chemin sur le disque « public »).

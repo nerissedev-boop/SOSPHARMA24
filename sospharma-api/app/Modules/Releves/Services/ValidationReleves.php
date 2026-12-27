@@ -21,6 +21,7 @@ use Throwable;
 /**
  * Traitement d'un relevé par l'équipe : valider (la fiche est créée ou mise à jour PAR LE CONTRAT du module
  * Pharmacies, la photo de façade devient publique), demander une correction, ou rejeter.
+ * L'équipe peut écarter une partie d'une mise à jour (« ecarter ») : la fiche garde alors sa valeur.
  * Une proposition d'usager (origine « public ») peut aussi être fusionnée avec une pharmacie existante ;
  * l'appareil est prévenu par l'événement PropositionTraitee, émis après la transaction.
  */
@@ -38,14 +39,15 @@ final class ValidationReleves
      *
      * @param  array<string, mixed>  $corrections  champs corrigés par l'équipe (même format que les champs proposés)
      * @param  string|null  $fusionnerAvec  identifiant public (ph_…) : le relevé devient une mise à jour de cette pharmacie
+     * @param  list<string>  $ecarter  position, facade ou champs proposés à ne pas écrire sur la fiche (mise à jour seulement)
      */
-    public function valider(Releve $releve, CompteAvecRole $auteur, array $corrections = [], ?string $fusionnerAvec = null): Releve
+    public function valider(Releve $releve, CompteAvecRole $auteur, array $corrections = [], ?string $fusionnerAvec = null, array $ecarter = []): Releve
     {
         $cheminPublic = null;
         $anciennePhoto = null;
 
         try {
-            $valide = DB::transaction(function () use ($releve, $auteur, $corrections, $fusionnerAvec, &$cheminPublic, &$anciennePhoto): Releve {
+            $valide = DB::transaction(function () use ($releve, $auteur, $corrections, $fusionnerAvec, $ecarter, &$cheminPublic, &$anciennePhoto): Releve {
                 /** @var Releve $verrouille */
                 $verrouille = Releve::query()->whereKey($releve->id)->lockForUpdate()->firstOrFail();
                 if ($verrouille->statut !== StatutReleve::Envoye) {
@@ -58,12 +60,22 @@ final class ValidationReleves
                 if ($fusionnerAvec !== null) {
                     $cible = $this->fiches->parIdPublic($fusionnerAvec)
                         ?? throw new DonneesInvalides('', ['fusionner_avec' => ['Pharmacie inconnue.']]);
+                    if (! $auteur->estAdmin() && $cible->villeId !== $auteur->villeId()) {
+                        // La permission porte sur le relevé : sans ce contrôle, un éditeur écrirait sur la fiche d'une autre ville.
+                        throw new DonneesInvalides('', ['fusionner_avec' => ['Cette pharmacie est dans une autre ville : demandez à un administrateur.']]);
+                    }
                     $verrouille->type = TypeReleve::MiseAJour;
                     $verrouille->pharmacie_id = $cible->id;
                 }
 
+                if ($verrouille->estMiseAJourUsager() && in_array('horaires', $ecarter, true) && isset($verrouille->champs['h24']) && ! in_array('h24', $ecarter, true)) {
+                    // Le retrait du 24h/24 vient des horaires proposés : sans eux, il n'a plus de raison d'être.
+                    $ecarter[] = 'h24';
+                }
+                $ecartes = $this->ecartes($verrouille, $ecarter);
                 $corrections = $corrections !== [] ? $this->reception->champs($corrections, $verrouille->ville_id) : [];
-                $champs = array_replace($verrouille->champs ?? [], $corrections);
+                $corrections = array_diff_key($corrections, $ecartes);
+                $champs = array_diff_key(array_replace($verrouille->champs ?? [], $corrections), $ecartes);
                 if ($verrouille->type === TypeReleve::Creation) {
                     // Une proposition d'usager n'a pas d'adresse : l'équipe la complète dans les corrections.
                     foreach (['nom', 'adresse'] as $obligatoire) {
@@ -83,23 +95,34 @@ final class ValidationReleves
                     if ($avant === null) {
                         throw new DonneesInvalides('', ['pharmacie' => ['La pharmacie de ce relevé n\'existe plus.']]);
                     }
-                    // La position relevée sur place (30 m de précision au plus) remplace celle de la fiche.
-                    $fiche = $this->fiches->mettreAJour($avant->id, $champs, $verrouille->lat(), $verrouille->lng());
+                    // La position relevée sur place (30 m de précision au plus) remplace celle de la fiche, sauf si l'équipe l'écarte.
+                    $positionRetenue = ! isset($ecartes['position']);
+                    $fiche = $this->fiches->mettreAJour(
+                        $avant->id,
+                        $champs,
+                        $positionRetenue ? $verrouille->lat() : null,
+                        $positionRetenue ? $verrouille->lng() : null,
+                        // La photo d'un usager ne vérifie ni l'adresse ni les horaires.
+                        verifiee: ! $verrouille->estMiseAJourUsager() || isset($champs['adresse']) || isset($champs['horaires']),
+                    );
                 }
 
                 if ($propositions !== []) {
                     $this->fiches->proposerAssurances($verrouille->ville_id, $fiche->id, array_values($propositions), $verrouille->agent_id, $verrouille->id);
                 }
 
-                $cheminPublic = $this->photos->publier($facade, $fiche->idPublic);
-                $anciennePhoto = $this->fiches->definirPhotoFacade($fiche->id, $cheminPublic);
-                $facade->update(['publiee' => true, 'chemin_public' => $cheminPublic]);
+                if (! isset($ecartes['facade'])) {
+                    $cheminPublic = $this->photos->publier($facade, $fiche->idPublic);
+                    $anciennePhoto = $this->fiches->definirPhotoFacade($fiche->id, $cheminPublic);
+                    $facade->update(['publiee' => true, 'chemin_public' => $cheminPublic]);
+                }
 
                 $verrouille->update([
                     'type' => $verrouille->type,
                     'statut' => StatutReleve::Valide,
                     'pharmacie_id' => $fiche->id,
                     'corrections' => $corrections !== [] ? $corrections : null,
+                    'champs_ecartes' => $ecarter !== [] ? array_values($ecarter) : null,
                     'fiche_avant' => $avant?->enTableau(),
                     'traite_par' => $auteur->idInterne(),
                     'traite_le' => now(),
@@ -122,8 +145,7 @@ final class ValidationReleves
         if ($anciennePhoto !== null) {
             $this->photos->supprimerPublic($anciennePhoto);
         }
-        $fichePubliee = $valide->pharmacie_id !== null ? $this->fiches->parId($valide->pharmacie_id) : null;
-        $this->prevenirAppareil($valide, true, $fichePubliee?->idPublic, $fichePubliee?->nom);
+        $this->prevenirAppareil($valide, true);
 
         return $valide->load(['photos', 'agent', 'traitePar', 'ville']);
     }
@@ -141,24 +163,54 @@ final class ValidationReleves
     public function rejeter(Releve $releve, CompteAvecRole $auteur, string $raison): Releve
     {
         $rejete = $this->changerStatut($releve, $auteur, StatutReleve::Rejete, $raison, [StatutReleve::Envoye, StatutReleve::ACorriger]);
-        $this->prevenirAppareil($rejete, false, null, null);
+        $this->prevenirAppareil($rejete, false);
 
         return $rejete;
     }
 
+    /**
+     * Champs écartés, en clés. Une création n'a rien à garder de l'ancienne fiche ; tout écarter reviendrait à
+     * remercier l'usager pour une mise à jour qui n'a rien changé.
+     *
+     * @param  list<string>  $ecarter
+     * @return array<string, true>
+     */
+    private function ecartes(Releve $releve, array $ecarter): array
+    {
+        if ($ecarter === []) {
+            return [];
+        }
+        if ($releve->type === TypeReleve::Creation) {
+            throw new DonneesInvalides('', ['ecarter' => ['On ne peut écarter un champ que pour la mise à jour d\'une fiche existante.']]);
+        }
+
+        $ecartes = array_fill_keys($ecarter, true);
+        if (isset($ecartes['assurances'])) {
+            $ecartes['assurances_proposees'] = true;
+        }
+        if (array_diff_key(['position' => true, 'facade' => true] + ($releve->champs ?? []), $ecartes) === []) {
+            throw new DonneesInvalides('', ['ecarter' => ['Il ne reste rien à publier : rejetez plutôt ce relevé.']]);
+        }
+
+        return $ecartes;
+    }
+
     /** Proposition d'usager traitée : l'événement part après la transaction (Notifications envoie le push). */
-    private function prevenirAppareil(Releve $releve, bool $acceptee, ?string $pharmacieIdPublic, ?string $nomPublie): void
+    private function prevenirAppareil(Releve $releve, bool $acceptee): void
     {
         if (! $releve->estPublic() || $releve->appareil_id === null) {
             return;
         }
 
+        $fiche = $releve->pharmacie_id !== null ? ($this->fiches->identites([$releve->pharmacie_id])[$releve->pharmacie_id] ?? null) : null;
+
         event(new PropositionTraitee(
             $releve->appareil_id,
             $releve->id_public,
             $acceptee,
-            $nomPublie ?? (string) ($releve->champsRetenus()['nom'] ?? 'Votre pharmacie'),
-            $acceptee ? $pharmacieIdPublic : null,
+            $fiche['nom'] ?? (string) ($releve->champsRetenus()['nom'] ?? 'Votre pharmacie'),
+            $acceptee ? ($fiche['id'] ?? null) : null,
+            $releve->estMiseAJourUsager(),
         ));
     }
 

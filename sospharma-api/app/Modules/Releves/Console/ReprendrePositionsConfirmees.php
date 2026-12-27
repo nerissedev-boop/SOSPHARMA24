@@ -38,7 +38,9 @@ class ReprendrePositionsConfirmees extends Command
             ->whereNotNull('pharmacie_id')
             ->whereNotNull('traite_le')
             ->orderByDesc('traite_le')
-            ->get(['id', 'pharmacie_id', 'latitude', 'longitude', 'traite_le'])
+            ->get(['id', 'pharmacie_id', 'latitude', 'longitude', 'champs_ecartes', 'traite_le'])
+            // Une position écartée par l'équipe ne confirme rien.
+            ->reject(fn (Releve $r): bool => in_array('position', $r->champs_ecartes ?? [], true))
             ->groupBy('pharmacie_id');
 
         foreach ($parPharmacie as $pharmacieId => $releves) {

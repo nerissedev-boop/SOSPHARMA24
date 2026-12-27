@@ -21,6 +21,7 @@ use App\Modules\Releves\Http\Resources\ReleveAdminResource;
 use App\Modules\Releves\Models\PhotoReleve;
 use App\Modules\Releves\Models\Releve;
 use App\Modules\Releves\Services\ComparaisonReleve;
+use App\Modules\Releves\Services\ContexteReleves;
 use App\Modules\Releves\Services\DetectionDoublons;
 use App\Modules\Releves\Services\PhotosReleves;
 use App\Modules\Releves\Services\ValidationReleves;
@@ -34,7 +35,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** File de validation des relevés (admin : toutes les villes ; éditeur : sa ville). */
 class AdminReleveController extends Controller
 {
-    public function __construct(private readonly ValidationReleves $validation) {}
+    public function __construct(
+        private readonly ValidationReleves $validation,
+        private readonly ContexteReleves $contexte,
+    ) {}
 
     /**
      * GET /admin/releves : par page ; filter[ville|statut|agent|type|origine] (statut « envoye » par défaut), sort=recu_le|releve_le.
@@ -64,17 +68,21 @@ class AdminReleveController extends Controller
                 );
         }
 
-        return ApiResponse::paginated($p->trier($requete)->paginate($p->parPage, ['*'], 'page', $p->page), ReleveAdminResource::class);
+        $page = $p->trier($requete)->paginate($p->parPage, ['*'], 'page', $p->page);
+        $this->contexte->ajouterFiches(...$page->items());
+        $this->contexte->ajouterHorsZone(...$page->items());
+
+        return ApiResponse::paginated($page, ReleveAdminResource::class);
     }
 
-    /** GET /admin/releves/{id} : détail, photos, pharmacie concernée, comparaison avant/après, doublons à 100 m. */
+    /** GET /admin/releves/{id} : détail, photos, pharmacie concernée, comparaison avant/après, doublons à 100 m, autres relevés à traiter sur la fiche. */
     public function show(Request $request, Releve $releve, EditionFichesPharmacies $fiches, ComparaisonReleve $comparaison, DetectionDoublons $doublons): JsonResponse
     {
         Gate::authorize('view', $releve);
         $releve->load(['photos', 'agent', 'traitePar', 'ville']);
         $fiche = $releve->pharmacie_id !== null ? $fiches->parId($releve->pharmacie_id) : null;
 
-        return ApiResponse::ok((new ReleveAdminResource($releve))->avecDetail([
+        return ApiResponse::ok($this->ressource($releve)->avecDetail([
             'pharmacie' => $fiche !== null ? [
                 'id' => $fiche->idPublic,
                 'nom' => $fiche->nom,
@@ -88,6 +96,7 @@ class AdminReleveController extends Controller
                 fn (array $d): array => ($r = (new DoublonResource($d))->resolve($request)) + ['ecarte_par_usager' => in_array($r['id'] ?? null, $releve->doublons_ecartes ?? [], true)],
                 $doublons->autour($releve->lat(), $releve->lng(), DetectionDoublons::RAYON_M, DetectionDoublons::LIMITE_MAX, $releve->pharmacie_id),
             ),
+            'autres_en_attente' => $this->autresEnAttente($request, $releve),
         ]));
     }
 
@@ -106,11 +115,12 @@ class AdminReleveController extends Controller
     {
         Gate::authorize('traiter', $releve);
 
-        return ApiResponse::ok(new ReleveAdminResource($this->validation->valider(
+        return ApiResponse::ok($this->ressource($this->validation->valider(
             $releve,
             $this->compte($request),
             (array) $request->validated('corrections', []),
             $request->validated('fusionner_avec'),
+            (array) $request->validated('ecarter', []),
         )));
     }
 
@@ -119,7 +129,7 @@ class AdminReleveController extends Controller
     {
         Gate::authorize('traiter', $releve);
 
-        return ApiResponse::ok(new ReleveAdminResource($this->validation->demanderCorrection($releve, $this->compte($request), $request->texte())));
+        return ApiResponse::ok($this->ressource($this->validation->demanderCorrection($releve, $this->compte($request), $request->texte())));
     }
 
     /** POST /admin/releves/{id}/rejeter : rejette avec la raison. */
@@ -127,7 +137,32 @@ class AdminReleveController extends Controller
     {
         Gate::authorize('traiter', $releve);
 
-        return ApiResponse::ok(new ReleveAdminResource($this->validation->rejeter($releve, $this->compte($request), $request->texte())));
+        return ApiResponse::ok($this->ressource($this->validation->rejeter($releve, $this->compte($request), $request->texte())));
+    }
+
+    private function ressource(Releve $releve): ReleveAdminResource
+    {
+        $this->contexte->ajouterFiches($releve);
+        $this->contexte->ajouterHorsZone($releve);
+
+        return new ReleveAdminResource($releve);
+    }
+
+    /** @return list<array{id: string, origine: string, releve_le: string|null}> */
+    private function autresEnAttente(Request $request, Releve $releve): array
+    {
+        if ($releve->pharmacie_id === null) {
+            return [];
+        }
+
+        return $this->requeteVisible($request)->withOnly([])
+            ->where('pharmacie_id', $releve->pharmacie_id)
+            ->where('statut', StatutReleve::Envoye->value)
+            ->whereKeyNot($releve->id)
+            ->orderBy('recu_le')
+            ->get(['id', 'id_public', 'origine', 'releve_le'])
+            ->map(fn (Releve $r): array => ['id' => $r->id_public, 'origine' => $r->origine->value, 'releve_le' => Dates::iso($r->releve_le)])
+            ->all();
     }
 
     /** @return Builder<Releve> */

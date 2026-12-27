@@ -9,7 +9,6 @@ use App\Commun\Http\ApiResponse;
 use App\Commun\Http\AppareilCourant;
 use App\Commun\Http\Requetes\ParametresListe;
 use App\Http\Controllers\Controller;
-use App\Modules\Pharmacies\Contrats\EditionFichesPharmacies;
 use App\Modules\Releves\Enums\OrigineReleve;
 use App\Modules\Releves\Enums\TypePhoto;
 use App\Modules\Releves\Exceptions\PropositionIntrouvable;
@@ -18,27 +17,29 @@ use App\Modules\Releves\Http\Requests\PhotoPropositionRequest;
 use App\Modules\Releves\Http\Resources\PhotoReleveResource;
 use App\Modules\Releves\Http\Resources\PropositionResource;
 use App\Modules\Releves\Models\Releve;
+use App\Modules\Releves\Services\ContexteReleves;
 use App\Modules\Releves\Services\PhotosReleves;
 use App\Modules\Releves\Services\ReceptionPropositions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * « Proposer une pharmacie » : usagers sans compte, identifiés par leur appareil (X-Device-Token).
+ * « Proposer une pharmacie » et « Mettre à jour cette fiche » : usagers sans compte, identifiés par leur appareil (X-Device-Token).
  * Rien n'est publié avant la validation de l'équipe, dans la même file que les relevés des agents.
  */
 class PropositionController extends Controller
 {
     /** POST /propositions : 201 à la création, 200 avec la proposition existante si l'identifiant a déjà été reçu. */
-    public function store(EnvoyerPropositionRequest $request, ReceptionPropositions $reception): JsonResponse
+    public function store(EnvoyerPropositionRequest $request, ReceptionPropositions $reception, ContexteReleves $contexte): JsonResponse
     {
         $resultat = $reception->recevoir($this->appareil($request), $request->validated());
+        $contexte->ajouterFiches($resultat['releve']);
         $ressource = new PropositionResource($resultat['releve']);
 
         return $resultat['cree'] ? ApiResponse::created($ressource) : ApiResponse::ok($ressource, ['deja_recu' => true]);
     }
 
-    /** POST /propositions/{id}/photo : la façade, obligatoire ; un nouvel envoi remplace la précédente. */
+    /** POST /propositions/{id}/photo : la façade, obligatoire ; déjà reçue : 409, l'équipe a pu l'examiner. */
     public function photo(PhotoPropositionRequest $request, Releve $releve, PhotosReleves $photos): JsonResponse
     {
         $this->verifierProprietaire($request, $releve);
@@ -48,7 +49,7 @@ class PropositionController extends Controller
     }
 
     /** GET /propositions : propositions de l'appareil, de la plus récente à la plus ancienne, par curseur. */
-    public function index(Request $request, EditionFichesPharmacies $fiches): JsonResponse
+    public function index(Request $request, ContexteReleves $contexte): JsonResponse
     {
         $p = ParametresListe::depuis($request);
         $page = Releve::query()->with(['photos', 'ville'])
@@ -57,11 +58,7 @@ class PropositionController extends Controller
             ->orderByDesc('id')
             ->cursorPaginate($p->parPage);
 
-        foreach ($page->items() as $releve) {
-            if ($releve->pharmacie_id !== null) {
-                $releve->setAttribute('pharmacie_id_public', $fiches->parId($releve->pharmacie_id)?->idPublic);
-            }
-        }
+        $contexte->ajouterFiches(...$page->items());
 
         return ApiResponse::cursor($page, PropositionResource::class);
     }

@@ -47,14 +47,26 @@ class EnregistrerReleveRequest extends RequeteApi
             'champs.services' => ['sometimes', 'array', 'max:30'],
             'champs.services.*' => ['string', 'max:80'],
             'champs.horaires' => ['sometimes', 'array', 'max:28'],
-            'champs.horaires.*.jour' => ['required', 'integer', 'between:0,6'],
-            'champs.horaires.*.ouverture' => ['required', 'date_format:H:i'],
-            'champs.horaires.*.fermeture' => ['required', 'date_format:H:i'],
+            ...self::reglesPlages('champs.horaires'),
             'champs.assurances' => ['sometimes', 'array', 'max:50'],
             'champs.assurances.*.id' => ['required', 'string', 'distinct', 'regex:/^as_[a-z0-9_]+$/'],
             'champs.assurances.*.tiers_payant' => ['sometimes', 'boolean'],
             'champs.assurances_proposees' => ['sometimes', 'array', 'max:10'],
             'champs.assurances_proposees.*' => ['string', 'min:2', 'max:150'],
+        ];
+    }
+
+    /**
+     * Règles d'une plage d'ouverture, communes aux agents et aux usagers.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function reglesPlages(string $champ): array
+    {
+        return [
+            "{$champ}.*.jour" => ['required', 'integer', 'between:0,6'],
+            "{$champ}.*.ouverture" => ['required', 'date_format:H:i'],
+            "{$champ}.*.fermeture" => ['required', 'date_format:H:i'],
         ];
     }
 

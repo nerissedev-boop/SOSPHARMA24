@@ -21,5 +21,7 @@ final class PropositionTraitee
         public readonly string $nomPharmacie,
         /** Identifiant public de la pharmacie publiée (acceptée seulement), pour ouvrir sa fiche depuis la notification. */
         public readonly ?string $pharmacieIdPublic = null,
+        /** Vrai : l'usager a mis à jour une fiche existante, il n'a pas proposé une pharmacie manquante. */
+        public readonly bool $miseAJour = false,
     ) {}
 }

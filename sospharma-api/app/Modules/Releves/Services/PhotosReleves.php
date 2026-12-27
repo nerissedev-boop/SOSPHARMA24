@@ -21,7 +21,7 @@ use Throwable;
 
 /**
  * Photos des relevés : privées dans storage/app/private/releves (disque « local »), métadonnées retirées,
- * une par type (un nouvel envoi remplace la précédente). À la validation, la façade est copiée sur le disque « public ».
+ * une par type (un nouvel envoi remplace la précédente, sauf la façade d'un usager). À la validation, la façade est copiée sur le disque « public ».
  */
 final class PhotosReleves
 {
@@ -56,7 +56,13 @@ final class PhotosReleves
 
         try {
             [$photo, $ancienChemin] = DB::transaction(function () use ($releve, $type, $chemin, $image): array {
+                // Deux envois simultanés de la même photo passent l'un après l'autre.
+                Releve::query()->whereKey($releve->id)->lockForUpdate()->first(['id']);
                 $photo = PhotoReleve::query()->where('releve_id', $releve->id)->where('type', $type->value)->lockForUpdate()->first();
+                if ($photo !== null && $releve->estPublic()) {
+                    // L'équipe a pu déjà l'examiner : elle ne change pas sous ses yeux.
+                    throw new ReleveNonModifiable('La photo de cette proposition est déjà reçue. Elle ne peut plus être remplacée.');
+                }
                 $ancien = $photo?->chemin;
                 $attributs = [
                     'chemin' => $chemin,

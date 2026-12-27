@@ -15,6 +15,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Module Relevés : relevés terrain des agents, propositions des usagers, photos, doublons, validation.
@@ -55,7 +56,8 @@ class RelevesServiceProvider extends FournisseurModule
                 $entetes,
             )));
 
-        // Propositions des usagers : par appareil, avec un garde-fou par adresse IP.
+        // Propositions des usagers : par appareil, avec un garde-fou par adresse IP. Seul un envoi enregistré (201)
+        // compte : une photo prise trop loin ou un renvoi n'enlève pas d'essai. La limite générale de l'API couvre les refus.
         RateLimiter::for('propositions', function (Request $request): array {
             $parJour = (int) config('sospharma.limites.propositions_par_jour', 3);
             $reponse = fn (Request $request, array $entetes) => ApiResponse::error(
@@ -66,9 +68,11 @@ class RelevesServiceProvider extends FournisseurModule
                 $entetes,
             );
 
+            $enregistree = fn (Response $reponse): bool => $reponse->getStatusCode() === Response::HTTP_CREATED;
+
             return [
-                Limit::perDay($parJour)->by('propositions|'.AppareilCourant::cleLimiteur($request))->response($reponse),
-                Limit::perDay((int) config('sospharma.limites.propositions_par_ip', 10))->by('propositions|ip:'.$request->ip())->response($reponse),
+                Limit::perDay($parJour)->after($enregistree)->by('propositions|'.AppareilCourant::cleLimiteur($request))->response($reponse),
+                Limit::perDay((int) config('sospharma.limites.propositions_par_ip', 30))->after($enregistree)->by('propositions|ip:'.$request->ip())->response($reponse),
             ];
         });
 

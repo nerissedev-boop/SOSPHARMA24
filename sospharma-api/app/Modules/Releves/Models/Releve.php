@@ -11,9 +11,11 @@ use App\Modules\Releves\Enums\StatutReleve;
 use App\Modules\Releves\Enums\TypePhoto;
 use App\Modules\Releves\Enums\TypeReleve;
 use App\Modules\Territoire\Models\Ville;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Relevé : position, photos et champs proposés par un agent terrain, ou par un usager anonyme (origine « public »).
@@ -32,20 +34,23 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $longitude
  * @property string $precision_m
  * @property int|null $ajustement_m
+ * @property bool|null $position_simulee
+ * @property int|null $ecart_fiche_m
  * @property array<string, mixed> $champs
  * @property array<string, mixed>|null $corrections
+ * @property list<string>|null $champs_ecartes
  * @property array<string, mixed>|null $fiche_avant
  * @property list<string>|null $doublons_ecartes
  * @property StatutReleve $statut
  * @property string|null $commentaire
- * @property \Illuminate\Support\Carbon $releve_le
- * @property \Illuminate\Support\Carbon $recu_le
+ * @property Carbon $releve_le
+ * @property Carbon $recu_le
  * @property int|null $traite_par
- * @property \Illuminate\Support\Carbon|null $traite_le
+ * @property Carbon|null $traite_le
  * @property-read User|null $agent
  * @property-read User|null $traitePar
  * @property-read Ville $ville
- * @property-read \Illuminate\Database\Eloquent\Collection<int, PhotoReleve> $photos
+ * @property-read Collection<int, PhotoReleve> $photos
  */
 class Releve extends Model
 {
@@ -57,7 +62,8 @@ class Releve extends Model
 
     protected $fillable = [
         'id_public', 'identifiant_client', 'origine', 'agent_id', 'appareil_id', 'ville_id', 'pharmacie_id', 'type',
-        'latitude', 'longitude', 'precision_m', 'ajustement_m', 'champs', 'corrections', 'fiche_avant', 'doublons_ecartes',
+        'latitude', 'longitude', 'precision_m', 'ajustement_m', 'position_simulee', 'ecart_fiche_m',
+        'champs', 'corrections', 'champs_ecartes', 'fiche_avant', 'doublons_ecartes',
         'statut', 'commentaire', 'releve_le', 'recu_le', 'traite_par', 'traite_le',
     ];
 
@@ -71,8 +77,11 @@ class Releve extends Model
             'longitude' => 'decimal:6',
             'precision_m' => 'decimal:1',
             'ajustement_m' => 'integer',
+            'position_simulee' => 'boolean',
+            'ecart_fiche_m' => 'integer',
             'champs' => 'array',
             'corrections' => 'array',
+            'champs_ecartes' => 'array',
             'fiche_avant' => 'array',
             'doublons_ecartes' => 'array',
             'releve_le' => 'datetime',
@@ -123,6 +132,12 @@ class Releve extends Model
     public function estPublic(): bool
     {
         return $this->origine === OrigineReleve::Public;
+    }
+
+    /** Mise à jour demandée par l'usager. Une proposition fusionnée par l'équipe garde, elle, le nom qu'il a saisi. */
+    public function estMiseAJourUsager(): bool
+    {
+        return $this->estPublic() && $this->type === TypeReleve::MiseAJour && ! isset($this->champs['nom']);
     }
 
     public function lat(): float

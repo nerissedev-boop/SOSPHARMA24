@@ -8,7 +8,7 @@ use App\Modules\Releves\Http\Controllers\PropositionController as Proposition;
 use Illuminate\Support\Facades\Route;
 
 // Propositions des usagers, sans compte : l'appareil (X-Device-Token) est obligatoire.
-// 3 propositions par jour et par appareil, 10 par adresse IP.
+// 3 propositions ou mises à jour par jour et par appareil, 30 par adresse IP.
 Route::prefix('propositions')->middleware('appareil')->group(function (): void {
     Route::get('/', [Proposition::class, 'index']);
     Route::post('/', [Proposition::class, 'store'])->middleware('throttle:propositions');

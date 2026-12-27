@@ -67,6 +67,35 @@ final class ZoneDepuisPosition
         return $resultat;
     }
 
+    /**
+     * Pour une liste : clés des positions qui ne sont dans aucune commune connue, en une lecture des rectangles.
+     *
+     * @param  array<int, array{lat: float, lng: float}>  $positions
+     * @return list<int>
+     */
+    public function horsCommune(array $positions): array
+    {
+        if ($positions === []) {
+            return [];
+        }
+
+        $communes = Zone::query()->where('actif', true)->where('type', TypeZone::Commune->value)
+            ->get(['id', 'bbox_min_lat', 'bbox_max_lat', 'bbox_min_lng', 'bbox_max_lng']);
+        $contours = [];
+        $dehors = [];
+        foreach ($positions as $cle => ['lat' => $lat, 'lng' => $lng]) {
+            foreach ($communes as $commune) {
+                if ($commune->rectangle()->contient($lat, $lng)
+                    && Geometrie::contientPoint($contours[$commune->id] ??= $this->contour($commune->id), $lat, $lng)) {
+                    continue 2;
+                }
+            }
+            $dehors[] = $cle;
+        }
+
+        return $dehors;
+    }
+
     /** @return array<string, mixed> */
     private function contour(int $zoneId): array
     {

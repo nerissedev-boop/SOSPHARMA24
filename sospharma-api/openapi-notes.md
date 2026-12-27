@@ -67,5 +67,6 @@ L'intercepteur HTTP Angular déballe l'enveloppe (`data`) et traite `error` de f
 - `accepte_mes_assurances` est `boolean | null` : vérifier que Scramble le génère bien nullable (le type est inféré de `AssurancesAppareil::accepte(): ?bool`).
 - Réponses binaires (pas d'enveloppe) : `GET /admin/support/messages/{id}/capture` et `GET /admin/releves/{id}/photos/{photo}`. Scramble peut les décrire en JSON par erreur : les exclure de l'extension `EnveloppeApi` ou annoter leur type `StreamedResponse`.
 - `POST /agent/releves` répond `201` (création) ou `200` avec `meta.deja_recu = true` (renvoi idempotent) : le décrire à la main si Scramble ne voit que le `201`.
+- `POST /propositions` a deux formes selon la présence de `pharmacie` (décision 77) : Scramble ne voit que la création (`nom` obligatoire, `adresse` et `horaires` interdits). Décrire la mise à jour à la main.
 - `POST /agent/releves/{id}/photos` est en `multipart/form-data` (champ `photo`) : vérifier le schéma généré et le client mobile (envoi d'un fichier depuis Expo).
 - Le détail d'un relevé (`comparaison`, `doublons`, `pharmacie`) est construit par `ReleveAdminResource::avecDetail()` à partir de tableaux : Scramble le verra sans doute en `object` libre. Prévoir des annotations si le back-office veut des types précis.

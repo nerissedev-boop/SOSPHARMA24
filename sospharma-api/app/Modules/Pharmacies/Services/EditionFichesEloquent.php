@@ -56,6 +56,13 @@ final class EditionFichesEloquent implements EditionFichesPharmacies
         return $pharmacie !== null ? self::fiche($pharmacie) : null;
     }
 
+    public function identites(array $ids): array
+    {
+        return $ids === [] ? [] : Pharmacie::query()->whereKey($ids)->get(['id', 'id_public', 'nom'])
+            ->mapWithKeys(fn (Pharmacie $p): array => [$p->id => ['id' => $p->id_public, 'nom' => $p->nom]])
+            ->all();
+    }
+
     public function creer(array $champs, float $lat, float $lng, int $villeId): FichePharmacie
     {
         foreach (['nom', 'adresse'] as $obligatoire) {
@@ -75,12 +82,12 @@ final class EditionFichesEloquent implements EditionFichesPharmacies
         return self::fiche($pharmacie->refresh()->load(['zone', 'horaires', 'assurancesActives']));
     }
 
-    public function mettreAJour(int $pharmacieId, array $champs, ?float $lat = null, ?float $lng = null): FichePharmacie
+    public function mettreAJour(int $pharmacieId, array $champs, ?float $lat = null, ?float $lng = null, bool $verifiee = true): FichePharmacie
     {
         /** @var Pharmacie $pharmacie */
         $pharmacie = Pharmacie::query()->lockForUpdate()->findOrFail($pharmacieId);
 
-        $attributs = array_intersect_key($champs, array_flip(self::CHAMPS_FICHE)) + ['verifiee_le' => now()];
+        $attributs = array_intersect_key($champs, array_flip(self::CHAMPS_FICHE)) + ($verifiee ? ['verifiee_le' => now()] : []);
         if ($lat !== null && $lng !== null) {
             // Position mesurée sur place (relevé d'agent ou proposition envoyée depuis la pharmacie).
             $attributs += ['latitude' => round($lat, 6), 'longitude' => round($lng, 6), 'position_confirmee_le' => now()]

@@ -96,6 +96,19 @@ describe('envoi par un usager sans compte', function (): void {
             ->assertStatus(429)->assertJsonPath('error.code', 'TOO_MANY_REQUESTS');
     });
 
+    it('ne compte ni les refus ni les renvois dans la limite du jour', function (): void {
+        for ($i = 0; $i < 5; $i++) {
+            proposer($this, ['gps_latitude' => 5.3620])->assertStatus(422);
+        }
+        proposer($this, ['identifiant' => 'jour-000000001'])->assertCreated();
+        for ($i = 0; $i < 3; $i++) {
+            proposer($this, ['identifiant' => 'jour-000000001'])->assertOk();
+        }
+        proposer($this, ['identifiant' => 'jour-000000002'])->assertCreated();
+        proposer($this, ['identifiant' => 'jour-000000003'])->assertCreated();
+        proposer($this, ['identifiant' => 'jour-000000004'])->assertStatus(429);
+    });
+
     it('reçoit la façade, et seul l\'appareil auteur peut l\'envoyer', function (): void {
         $id = proposer($this)->assertCreated()->json('data.id');
         $photo = fn () => ['photo' => UploadedFile::fake()->image('facade.jpg', 640, 480)];
@@ -153,6 +166,19 @@ describe('validation par l\'équipe', function (): void {
 
         expect(Pharmacie::query()->count())->toBe(1)
             ->and(Releve::query()->sole()->pharmacie_id)->toBe($existante->id);
+    });
+
+    it('refuse à un éditeur la fusion avec une fiche d\'une autre ville, pas à un admin', function (): void {
+        $ailleurs = creerPharmacie(creerVille($this->abidjan->pays, 'Yamoussoukro'), ['nom' => 'Fiche d\'ailleurs', 'latitude' => 6.82, 'longitude' => -5.27]);
+        $fusionner = fn () => $this->postJson("/api/v1/admin/releves/{$this->id}/valider", ['fusionner_avec' => $ailleurs->id_public]);
+
+        $fusionner()->assertStatus(422)->assertJsonStructure(['error' => ['details' => ['fusionner_avec']]]);
+        expect($ailleurs->refresh()->nom)->toBe('Fiche d\'ailleurs')
+            ->and($ailleurs->photo_facade)->toBeNull()
+            ->and(Releve::query()->sole()->statut)->toBe(StatutReleve::Envoye);
+
+        Sanctum::actingAs(creerCompte(Role::Admin));
+        $fusionner()->assertOk();
     });
 
     it('ne renvoie pas une proposition « à corriger », mais la rejette avec un motif visible', function (): void {
