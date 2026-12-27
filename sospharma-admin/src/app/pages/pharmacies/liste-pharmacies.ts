@@ -10,6 +10,7 @@ import { TerritoireService } from '../../noyau/territoire.service';
 import { Pagination, Pharmacie } from '../../noyau/types';
 import { EtatChargement } from '../../ui/chargement';
 import { PaginationListe } from '../../ui/pagination';
+import { ListeRecherche } from '../../ui/liste-recherche';
 
 /** Annuaire : recherche, filtres (ville, actives, 24 h/24, position) et accès à la fiche. */
 @Component({
@@ -21,6 +22,7 @@ import { PaginationListe } from '../../ui/pagination';
     LucideAngularModule,
     PaginationListe,
     EtatChargement,
+    ListeRecherche,
   ],
   template: `
     <div class="flex flex-wrap items-end justify-between gap-3">
@@ -59,12 +61,14 @@ import { PaginationListe } from '../../ui/pagination';
         <input name="q" class="champ pl-9" placeholder="Nom, quartier ou adresse" [(ngModel)]="q" />
       </div>
       @if (session.estAdmin()) {
-        <select name="ville" class="champ" [(ngModel)]="ville" (change)="chercher()">
-          <option value="">Toutes les villes</option>
-          @for (v of territoire.villes(); track v.id) {
-            <option [value]="v.id">{{ v.nom }}</option>
-          }
-        </select>
+        <app-liste-recherche
+          name="ville"
+          libelle="Ville"
+          choixVide="Toutes les villes"
+          [options]="territoire.villes()"
+          [(ngModel)]="ville"
+          (ngModelChange)="chercher()"
+        />
       }
       <select name="actif" class="champ" [(ngModel)]="actifFiltre" (change)="chercher()">
         <option value="">Actives et désactivées</option>

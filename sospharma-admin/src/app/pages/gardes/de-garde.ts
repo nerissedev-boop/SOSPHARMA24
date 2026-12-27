@@ -11,6 +11,7 @@ import { TerritoireService } from '../../noyau/territoire.service';
 import { CompteursGardes, GardeAdmin, Pagination } from '../../noyau/types';
 import { EtatChargement } from '../../ui/chargement';
 import { PaginationListe } from '../../ui/pagination';
+import { ListeRecherche } from '../../ui/liste-recherche';
 
 type Periode = 'en_cours' | 'prochaine' | 'passee' | 'date';
 type Etat = '' | 'non_confirmees' | 'position_a_confirmer' | 'un_numero';
@@ -164,6 +165,7 @@ export function texteWhatsapp(
     LucideAngularModule,
     PaginationListe,
     EtatChargement,
+    ListeRecherche,
   ],
   template: `
     <div class="flex flex-wrap items-end justify-between gap-3">
@@ -233,20 +235,18 @@ export function texteWhatsapp(
           />
         </label>
         @if (session.estAdmin()) {
-          <label class="inline-flex items-center gap-2 text-sm text-texte-2">
-            Ville
-            <select
+          <div class="inline-flex items-center gap-2 text-sm text-texte-2">
+            <label for="de-garde-ville">Ville</label>
+            <app-liste-recherche
               name="ville"
-              class="champ w-auto min-w-44"
+              idChamp="de-garde-ville"
+              class="min-w-52"
+              choixVide="Toutes les villes"
+              [options]="territoire.villes()"
               [ngModel]="ville()"
               (ngModelChange)="choisirVille($event)"
-            >
-              <option value="">Toutes les villes</option>
-              @for (v of territoire.villes(); track v.id) {
-                <option [value]="v.id">{{ v.nom }}</option>
-              }
-            </select>
-          </label>
+            />
+          </div>
         }
         <div role="group" aria-label="État" class="flex flex-wrap gap-2">
           @for (e of etats; track e.cle) {

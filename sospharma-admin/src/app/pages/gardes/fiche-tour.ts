@@ -1,6 +1,5 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
   ArrowLeft,
@@ -16,11 +15,12 @@ import { ApiService, messageErreur } from '../../noyau/api.service';
 import { STATUTS_TOUR, libelle } from '../../noyau/libelles';
 import { Controle, Pharmacie, TourGarde } from '../../noyau/types';
 import { EtatChargement } from '../../ui/chargement';
+import { ListeRecherche, OptionListe } from '../../ui/liste-recherche';
 
 /** Un tour : pharmacies de garde, contrôle avant publication, publication. */
 @Component({
   selector: 'app-fiche-tour',
-  imports: [FormsModule, RouterLink, DatePipe, LucideAngularModule, EtatChargement],
+  imports: [RouterLink, DatePipe, LucideAngularModule, EtatChargement, ListeRecherche],
   template: `
     <a
       routerLink="/gardes"
@@ -106,34 +106,15 @@ import { EtatChargement } from '../../ui/chargement';
               }
             </tbody>
           </table>
-          <form class="flex flex-wrap gap-2 border-t border-filet p-4" (ngSubmit)="chercher()">
-            <input
-              name="recherche"
-              class="champ max-w-xs"
+          <div class="border-t border-filet p-4">
+            <app-liste-recherche
+              class="max-w-md"
+              libelle="Ajouter une pharmacie"
               placeholder="Ajouter une pharmacie…"
-              [(ngModel)]="recherche"
+              [chercher]="chercher"
+              (choisie)="ajouter($event)"
             />
-            <button type="submit" class="bouton-secondaire">Chercher</button>
-          </form>
-          @if (resultats().length > 0) {
-            <ul class="border-t border-filet px-4 pb-4">
-              @for (p of resultats(); track p.id) {
-                <li class="flex items-center justify-between gap-2 py-1.5 text-sm">
-                  <span
-                    >{{ p.nom }}
-                    <span class="text-texte-2">· {{ p.zone?.nom ?? p.quartier ?? '' }}</span></span
-                  >
-                  <button
-                    type="button"
-                    class="bouton-secondaire px-3 py-1 text-xs"
-                    (click)="ajouter(p)"
-                  >
-                    Ajouter
-                  </button>
-                </li>
-              }
-            </ul>
-          }
+          </div>
         </div>
 
         <div class="space-y-5">
@@ -209,12 +190,10 @@ export class FicheTour implements OnInit {
 
   protected readonly tour = signal<TourGarde | null>(null);
   protected readonly controle = signal<Controle | null>(null);
-  protected readonly resultats = signal<Pharmacie[]>([]);
   protected readonly erreur = signal<string | null>(null);
   protected readonly erreurAction = signal<string | null>(null);
   protected readonly message = signal<string | null>(null);
   protected readonly envoi = signal(false);
-  protected recherche = '';
 
   protected readonly gardesTriees = computed(() =>
     [...(this.tour()?.gardes ?? [])].sort(
@@ -283,28 +262,27 @@ export class FicheTour implements OnInit {
     });
   }
 
-  protected async chercher(): Promise<void> {
-    const q = this.recherche.trim();
-    if (q.length < 2) return;
-    const ville = this.tour()?.ville?.id;
+  protected readonly chercher = async (q: string): Promise<OptionListe[]> => {
     const r = await firstValueFrom(
       this.api.page<Pharmacie>('admin/pharmacies', {
         q,
-        'filter[ville]': ville,
+        'filter[ville]': this.tour()?.ville?.id,
         'filter[actif]': 1,
         per_page: 10,
       }),
     );
-    this.resultats.set(r.donnees);
-  }
+    return r.donnees.map((p) => ({
+      id: p.id,
+      nom: p.nom,
+      detail: p.zone?.nom ?? p.quartier ?? undefined,
+    }));
+  };
 
-  protected ajouter(p: Pharmacie): Promise<void> {
+  protected ajouter(p: OptionListe): Promise<void> {
     return this.action(async () => {
       await firstValueFrom(
         this.api.post(`admin/tours-garde/${this.id()}/gardes`, { pharmacie: p.id }),
       );
-      this.resultats.set([]);
-      this.recherche = '';
       this.controle.set(null);
       await this.recharger();
       return `${p.nom} ajoutée.`;

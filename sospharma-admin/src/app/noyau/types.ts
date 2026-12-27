@@ -111,6 +111,16 @@ export interface Releve {
   position: { lat: number; lng: number };
   precision_m: number;
   champs: ChampsReleve;
+  /** Nom de la fiche visée. Ce champ et les suivants manquent sur une API pas encore à jour. */
+  pharmacie_nom?: string | null;
+  /** Distance entre la photo et la fiche, figée à la réception. */
+  ecart_fiche_m?: number | null;
+  /** Le téléphone déclare une position donnée par une application, pas par son GPS. */
+  position_simulee?: boolean | null;
+  /** Champs que l'équipe n'a pas repris à la validation. */
+  champs_ecartes?: string[];
+  /** Codes de `ALERTES_RELEVE` ; un code inconnu reste affiché tel quel. */
+  alertes?: string[];
   photos: { id: string; type: 'facade' | 'enseigne' | 'horaires' }[];
   releve_le: string;
   recu_le: string;
@@ -123,7 +133,9 @@ export interface Releve {
 
 /** GET admin/releves/{id}. */
 export interface ReleveDetail extends Releve {
-  pharmacie: (Reference & { actif: boolean }) | null;
+  pharmacie: (Reference & { actif: boolean; photo_facade?: string | null }) | null;
+  /** Autres relevés à traiter sur la même fiche. */
+  autres_en_attente?: { id: string; origine: Releve['origine']; releve_le: string }[];
   comparaison: {
     champ: string;
     avant: unknown;
@@ -136,6 +148,7 @@ export interface ReleveDetail extends Releve {
   doublons: (Reference & {
     telephone: string | null;
     distance_m: number;
+    photo_facade?: string | null;
     actif: boolean;
     ecarte_par_usager: boolean;
   })[];
@@ -276,6 +289,20 @@ export interface VilleAdmin extends Ville {
   indicateurs: IndicateursVille;
 }
 
+/** Ville connue mais pas encore en base, avec son centre (GET admin/villes/catalogue). */
+export interface VilleCatalogue {
+  nom: string;
+  centre: { lat: number; lng: number };
+}
+
+/** Nom de la colonne commune qui n'est ni une ville ni une commune en base. */
+export interface VilleInconnue {
+  nom: string;
+  lignes: number;
+  /** Nom en base très proche : sans doute une faute de frappe. */
+  suggestion: string | null;
+}
+
 export interface LigneImportPharmacie {
   ligne: number;
   nom: string;
@@ -340,6 +367,8 @@ export interface BilanListeGardeTableur extends BilanImportPharmacies {
   premier_jour: string;
   dernier_jour: string;
   tours: TourListeGarde[];
+  /** Import « Plusieurs villes » seulement ; absent des anciennes versions de l'API. */
+  villes_inconnues?: VilleInconnue[];
 }
 
 export type Regroupement = 'jour' | 'semaine' | 'mois';

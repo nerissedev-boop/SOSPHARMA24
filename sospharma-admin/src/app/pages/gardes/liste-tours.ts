@@ -11,6 +11,7 @@ import { TerritoireService } from '../../noyau/territoire.service';
 import { Pagination, TourGarde } from '../../noyau/types';
 import { EtatChargement } from '../../ui/chargement';
 import { PaginationListe } from '../../ui/pagination';
+import { ListeRecherche } from '../../ui/liste-recherche';
 
 /** Tours de garde : brouillons à contrôler et publier, tours publiés. */
 @Component({
@@ -22,6 +23,7 @@ import { PaginationListe } from '../../ui/pagination';
     LucideAngularModule,
     PaginationListe,
     EtatChargement,
+    ListeRecherche,
   ],
   template: `
     <div class="flex flex-wrap items-end justify-between gap-3">
@@ -47,12 +49,13 @@ import { PaginationListe } from '../../ui/pagination';
       <form class="carte mt-5 grid gap-3 sm:grid-cols-4" (ngSubmit)="creer()">
         <div>
           <label class="etiquette" for="ville">Ville</label>
-          <select id="ville" name="ville" class="champ" required [(ngModel)]="nouvelleVille">
-            <option value="" disabled>Choisir…</option>
-            @for (v of villesPossibles(); track v.id) {
-              <option [value]="v.id">{{ v.nom }}</option>
-            }
-          </select>
+          <app-liste-recherche
+            idChamp="ville"
+            name="ville"
+            required
+            [options]="villesPossibles()"
+            [(ngModel)]="nouvelleVille"
+          />
         </div>
         <div>
           <label class="etiquette" for="debut">Début</label>
@@ -93,12 +96,15 @@ import { PaginationListe } from '../../ui/pagination';
 
     <div class="carte mt-4 flex flex-wrap gap-3">
       @if (session.estAdmin()) {
-        <select name="fville" class="champ max-w-xs" [(ngModel)]="ville" (change)="charger(1)">
-          <option value="">Toutes les villes</option>
-          @for (v of territoire.villes(); track v.id) {
-            <option [value]="v.id">{{ v.nom }}</option>
-          }
-        </select>
+        <app-liste-recherche
+          name="fville"
+          libelle="Ville"
+          class="max-w-xs"
+          choixVide="Toutes les villes"
+          [options]="territoire.villes()"
+          [(ngModel)]="ville"
+          (ngModelChange)="charger(1)"
+        />
       }
       <select
         name="fstatut"

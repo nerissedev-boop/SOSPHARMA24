@@ -19,6 +19,7 @@ import { messageErreur } from '../../noyau/api.service';
 import { TerritoireService } from '../../noyau/territoire.service';
 import { StatutVille, VilleAdmin } from '../../noyau/types';
 import { EtatChargement } from '../../ui/chargement';
+import { FormulaireVille, VilleEnregistree } from './formulaire-ville';
 
 /** Seule la Côte d'Ivoire est configurée pour l'instant. */
 const PAYS = 'CI';
@@ -31,9 +32,19 @@ function pluriel(n: number, un: string, plusieurs: string): string {
 @Component({
   selector: 'app-villes',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, DecimalPipe, LucideAngularModule, EtatChargement],
+  imports: [
+    FormsModule,
+    RouterLink,
+    DecimalPipe,
+    LucideAngularModule,
+    EtatChargement,
+    FormulaireVille,
+  ],
   template: `
-    <h1>Villes</h1>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h1>Villes</h1>
+      <button type="button" class="bouton-principal" (click)="ajouter()">Ajouter une ville</button>
+    </div>
     <p class="mt-1 text-sm text-texte-2">
       L’app ne montre les pharmacies que des villes ouvertes. Les autres y sont annoncées
       «&nbsp;bientôt&nbsp;».
@@ -43,7 +54,11 @@ function pluriel(n: number, un: string, plusieurs: string): string {
       <div>
         <label class="etiquette" for="recherche">Ville</label>
         <div class="relative">
-          <lucide-icon [img]="Search" [size]="16" class="absolute top-2.5 left-3 text-texte-2" />
+          <span
+            class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-texte-2"
+          >
+            <lucide-icon [img]="Search" [size]="16" />
+          </span>
           <input
             id="recherche"
             name="recherche"
@@ -108,6 +123,14 @@ function pluriel(n: number, un: string, plusieurs: string): string {
                   {{ v.nom }}
                   <div class="text-xs font-normal text-texte-2 tabular-nums">
                     {{ communes(v.indicateurs.communes) }}
+                    <button
+                      type="button"
+                      class="block text-marque-fonce hover:underline"
+                      [attr.aria-label]="'Modifier ' + v.nom"
+                      (click)="modifier(v)"
+                    >
+                      Modifier
+                    </button>
                   </div>
                 </td>
                 <td>
@@ -290,6 +313,8 @@ function pluriel(n: number, un: string, plusieurs: string): string {
         </div>
       }
     </dialog>
+
+    <app-formulaire-ville (enregistree)="enregistree($event)" />
   `,
 })
 export class Villes implements OnInit {
@@ -297,6 +322,7 @@ export class Villes implements OnInit {
   private readonly locale = inject(LOCALE_ID);
   private readonly injector = inject(Injector);
   private readonly dialogue = viewChild.required<ElementRef<HTMLDialogElement>>('dialogue');
+  private readonly formulaire = viewChild.required(FormulaireVille);
 
   protected readonly villes = signal<VilleAdmin[] | null>(null);
   protected readonly erreur = signal<string | null>(null);
@@ -368,6 +394,35 @@ export class Villes implements OnInit {
   protected effacerFiltres(): void {
     this.recherche.set('');
     this.statut.set('');
+  }
+
+  protected ajouter(): void {
+    this.succes.set(null);
+    this.formulaire().creer();
+  }
+
+  protected modifier(v: VilleAdmin): void {
+    this.succes.set(null);
+    this.formulaire().modifier(v);
+  }
+
+  protected enregistree({ ville, creation }: VilleEnregistree): void {
+    if (creation) {
+      this.succes.set(`${ville.nom} est ajoutée, annoncée « bientôt » dans l’app.`);
+      this.effacerFiltres();
+      void this.charger();
+      return;
+    }
+    this.succes.set(`${ville.nom} est à jour.`);
+    // La réponse n'a pas les indicateurs : on garde ceux de la ligne.
+    this.villes.update(
+      (liste) =>
+        liste?.map((x) =>
+          x.id === ville.id
+            ? { ...x, ...ville, indicateurs: ville.indicateurs ?? x.indicateurs }
+            : x,
+        ) ?? null,
+    );
   }
 
   protected demander(v: VilleAdmin): void {

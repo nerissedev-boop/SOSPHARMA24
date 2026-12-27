@@ -367,9 +367,10 @@ describe('DeGarde', () => {
 
   it('nomme la ville dans le bouton de copie quand une ville est choisie', async () => {
     await repondre(attendre());
-    const ville = racine().querySelector<HTMLSelectElement>('select[name=ville]')!;
-    ville.value = 'vi_bke';
-    ville.dispatchEvent(new Event('change'));
+    const ville = racine().querySelector<HTMLInputElement>('#de-garde-ville')!;
+    ville.value = 'bouake';
+    ville.dispatchEvent(new Event('input'));
+    ville.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     await fixture.whenStable();
     await repondre(attendre(), GARDES.slice(0, 2), 2);
     expect(bouton('Copier la liste de Bouaké pour WhatsApp')).toBeDefined();

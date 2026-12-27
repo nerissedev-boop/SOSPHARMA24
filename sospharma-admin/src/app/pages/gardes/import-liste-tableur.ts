@@ -1,18 +1,20 @@
 import { formatDate } from '@angular/common';
-import { Component, LOCALE_ID, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, LOCALE_ID, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Download, FileUp, LucideAngularModule } from 'lucide-angular';
 import { firstValueFrom } from 'rxjs';
 import { ApiService, ErreurApi, messageErreur } from '../../noyau/api.service';
 import { TerritoireService } from '../../noyau/territoire.service';
-import { BilanListeGardeTableur, TourListeGarde } from '../../noyau/types';
+import { BilanListeGardeTableur, TourListeGarde, VilleInconnue } from '../../noyau/types';
 import {
   ACTIONS_IMPORT,
   ApercuImport,
   FiltreApercu,
   telechargerModele,
 } from '../pharmacies/apercu-import';
+import { FormulaireVille, VilleEnregistree } from '../villes/formulaire-ville';
+import { ListeRecherche } from '../../ui/liste-recherche';
 
 /** Champs du formulaire dont l'API peut renvoyer une erreur (422) : affichée sous le champ. */
 type Champ = 'ville' | 'premier_jour' | 'dernier_jour' | 'fichier';
@@ -71,8 +73,8 @@ const MOIS = [
 ];
 
 /**
- * Période écrite dans le nom du fichier, comme « pharmacies_interieur_12-18_decembre_2026.csv » ou
- * « garde du 26 au 1 janvier » (le premier jour est alors dans le mois d'avant). Sans année, celle d'aujourd'hui.
+ * Période écrite dans le nom du fichier : « pharmacies_interieur_12-18_decembre_2026.csv », « garde du 26 au
+ * 1 janvier » (le premier jour est alors dans le mois d'avant) ou « 26-decembre_01-janvier_2027 ».
  * Le 14 déc. 2026, la liste du 12 au 18 a été importée sur la semaine proposée par défaut (19 au 25) : ce nom
  * sert désormais à remplir les dates et à prévenir quand elles ne lui correspondent pas.
  */
@@ -80,19 +82,49 @@ export function periodeDuNom(
   nom: string,
   aujourdhui: Date,
 ): { premierJour: string; dernierJour: string } | null {
-  const simple = nom.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const trouve = new RegExp(
-    `(\\d{1,2})\\s*(?:-|_|au|a)\\s*(\\d{1,2})[\\s_-]*(${MOIS.join('|')})(?:[\\s_-]*(\\d{4}))?`,
+  const simple = nom
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  const mois = `(${MOIS.join('|')})`;
+  const annee = '(?:[\\s_-]*(\\d{4}))?';
+  const deuxMois = new RegExp(
+    `(?<!\\d)(\\d{1,2})(?:er)?[\\s_-]*${mois}${annee}[\\s_-]*(?:au|a)?[\\s_-]*(\\d{1,2})(?:er)?[\\s_-]*${mois}${annee}`,
   ).exec(simple);
-  if (!trouve) return null;
+  if (deuxMois) {
+    const [, j1, m1, a1, j2, m2, a2] = deuxMois;
+    const debut = MOIS.indexOf(m1);
+    const fin = MOIS.indexOf(m2);
+    const an = a2 ? Number(a2) : a1 ? Number(a1) + (debut > fin ? 1 : 0) : null;
+    return periode(Number(j1), debut, Number(j2), fin, an, aujourdhui);
+  }
 
-  const [, j1, j2, mois, annee] = trouve;
-  const a = annee ? Number(annee) : aujourdhui.getFullYear();
-  const m = MOIS.indexOf(mois);
-  const dernier = new Date(a, m, Number(j2));
-  const premier = new Date(a, Number(j1) > Number(j2) ? m - 1 : m, Number(j1));
+  const unMois = new RegExp(
+    `(\\d{1,2})(?:er)?\\s*(?:-|_|au|a)\\s*(\\d{1,2})(?:er)?[\\s_-]*${mois}${annee}`,
+  ).exec(simple);
+  if (!unMois) return null;
+  const [, j1, j2, m, an] = unMois;
+  const fin = MOIS.indexOf(m);
+  const debut = Number(j1) > Number(j2) ? (fin + 11) % 12 : fin;
+  return periode(Number(j1), debut, Number(j2), fin, an ? Number(an) : null, aujourdhui);
+}
+
+/** `annee` est celle du dernier jour ; sans elle, on prend la période la plus proche d'aujourd'hui. */
+function periode(
+  j1: number,
+  m1: number,
+  j2: number,
+  m2: number,
+  annee: number | null,
+  aujourdhui: Date,
+): { premierJour: string; dernierJour: string } | null {
+  const ici = aujourdhui.getFullYear();
+  const ecart = (a: number) => Math.abs(new Date(a, m2, j2).getTime() - aujourdhui.getTime());
+  const a = annee ?? [ici, ici - 1, ici + 1].sort((x, y) => ecart(x) - ecart(y))[0];
+  const dernier = new Date(a, m2, j2);
+  const premier = new Date(m1 > m2 ? a - 1 : a, m1, j1);
   // Un jour qui n'existe pas (31 avril) déborde sur le mois suivant : on n'invente pas de date.
-  if (dernier.getDate() !== Number(j2) || premier.getDate() !== Number(j1)) return null;
+  if (dernier.getDate() !== j2 || premier.getDate() !== j1) return null;
   return { premierJour: jourIso(premier), dernierJour: jourIso(dernier) };
 }
 
@@ -117,7 +149,14 @@ function memes(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
  */
 @Component({
   selector: 'app-import-liste-tableur',
-  imports: [FormsModule, RouterLink, LucideAngularModule, ApercuImport],
+  imports: [
+    FormsModule,
+    RouterLink,
+    LucideAngularModule,
+    ApercuImport,
+    FormulaireVille,
+    ListeRecherche,
+  ],
   template: `
     <p class="mt-4 max-w-3xl text-sm text-texte-2">
       Le fichier de la semaine, au format de l’import des pharmacies. Chaque pharmacie reconnue est
@@ -129,21 +168,15 @@ function memes(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <label class="etiquette" for="tableur-ville">Ville</label>
-          <select
-            id="tableur-ville"
+          <app-liste-recherche
+            idChamp="tableur-ville"
             name="ville"
-            class="champ"
+            [options]="choixVilles()"
             [(ngModel)]="ville"
             (ngModelChange)="oublierApercu('ville')"
-            [attr.aria-invalid]="!!erreursChamps()['ville']"
-            [attr.aria-describedby]="erreursChamps()['ville'] ? 'erreur-ville' : null"
-          >
-            <option value="" disabled>Choisir…</option>
-            <option [value]="plusieurs">Plusieurs villes (colonne commune)</option>
-            @for (v of territoire.villes(); track v.id) {
-              <option [value]="v.id">{{ v.nom }}</option>
-            }
-          </select>
+            [invalide]="!!erreursChamps()['ville']"
+            [decritPar]="erreursChamps()['ville'] ? 'erreur-ville' : null"
+          />
           @if (erreursChamps()['ville']; as e) {
             <p id="erreur-ville" class="mt-1 text-xs text-alerte-texte">{{ e }}</p>
           } @else if (ville === plusieurs) {
@@ -249,6 +282,76 @@ function memes(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
     </div>
 
     @if (bilan(); as b) {
+      @if (b.simulation && (b.villes_inconnues?.length || corrections().length)) {
+        <section class="carte mt-5" aria-labelledby="titre-villes-inconnues">
+          <h2 id="titre-villes-inconnues">
+            {{
+              b.villes_inconnues?.length
+                ? compte(b.villes_inconnues!.length, 'ville inconnue', 'villes inconnues')
+                : 'Toutes les villes sont reconnues'
+            }}
+          </h2>
+          @if (b.villes_inconnues?.length) {
+            <p class="mt-1 text-sm text-texte-2">
+              Leurs pharmacies ne seront pas importées tant que la ville n’existe pas.
+            </p>
+          }
+          <ul class="mt-2 divide-y divide-filet text-sm">
+            @for (v of b.villes_inconnues ?? []; track v.nom) {
+              <li class="flex flex-wrap items-center gap-x-3 gap-y-2 py-2">
+                <span class="mr-auto">
+                  <strong>{{ v.nom }}</strong>
+                  <span class="text-texte-2 tabular-nums">
+                    · {{ compte(v.lignes, 'pharmacie', 'pharmacies') }}</span
+                  >
+                  @if (v.suggestion) {
+                    <span class="block text-ocre">Vouliez-vous dire {{ v.suggestion }}&nbsp;?</span>
+                  }
+                </span>
+                @if (v.suggestion; as s) {
+                  <button
+                    type="button"
+                    class="bouton-secondaire"
+                    [disabled]="envoi()"
+                    (click)="corriger(v, s)"
+                  >
+                    Remplacer par {{ s }}
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="bouton-secondaire"
+                  [attr.aria-label]="'Créer la ville ' + v.nom"
+                  [disabled]="envoi()"
+                  (click)="creerVille(v)"
+                >
+                  Créer la ville
+                </button>
+              </li>
+            }
+            @for (c of corrections(); track c.de) {
+              <li class="flex flex-wrap items-center gap-x-3 gap-y-2 py-2">
+                <span class="mr-auto">«&nbsp;{{ c.de }}&nbsp;» est lu comme {{ c.par }}.</span>
+                <button
+                  type="button"
+                  class="text-marque-fonce hover:underline"
+                  [attr.aria-label]="'Annuler le remplacement de ' + c.de"
+                  [disabled]="envoi()"
+                  (click)="annulerCorrection(c.de)"
+                >
+                  Annuler
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+      @if (villeCreee(); as nom) {
+        <p class="succes mt-4" role="status">
+          {{ nom }} est créée, annoncée «&nbsp;bientôt&nbsp;». Ouvrez-la dans l’écran Villes après
+          l’import.
+        </p>
+      }
       <div class="carte mt-5">
         <app-apercu-import
           [bilan]="b"
@@ -402,12 +505,16 @@ function memes(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
         }
       </div>
     }
+
+    <app-formulaire-ville (enregistree)="villeEnregistree($event)" />
   `,
 })
 export class ImportListeTableur implements OnInit {
   private readonly api = inject(ApiService);
   private readonly locale = inject(LOCALE_ID);
   protected readonly territoire = inject(TerritoireService);
+
+  private readonly formulaireVille = viewChild.required(FormulaireVille);
 
   protected ville = '';
   protected premierJour = semaineDeGarde(new Date()).premierJour;
@@ -448,10 +555,19 @@ export class ImportListeTableur implements OnInit {
   private readonly retireesSimulees = signal<ReadonlySet<number>>(new Set());
   protected readonly aJour = computed(() => memes(this.retirees(), this.retireesSimulees()));
 
+  /** Noms mal écrits dans le fichier, remplacés à la lecture : le fichier ne change pas. */
+  protected readonly corrections = signal<{ de: string; par: string }[]>([]);
+  private nomACreer = '';
+  protected readonly villeCreee = signal<string | null>(null);
+
   protected readonly actions = ACTIONS;
   protected readonly filtres = FILTRES;
   protected readonly deGarde = DE_GARDE;
   protected readonly plusieurs = PLUSIEURS_VILLES;
+  protected readonly choixVilles = computed(() => [
+    { id: PLUSIEURS_VILLES, nom: 'Plusieurs villes' },
+    ...this.territoire.villes(),
+  ]);
   protected readonly telechargerModele = telechargerModele;
   protected readonly FileUp = FileUp;
   protected readonly Download = Download;
@@ -513,6 +629,7 @@ export class ImportListeTableur implements OnInit {
   /** Ville, dates ou fichier changés : l'aperçu ne correspond plus, il faut simuler à nouveau. */
   protected oublierApercu(champ: Champ): void {
     this.bilan.set(null);
+    this.villeCreee.set(null);
     this.publications.set([]);
     this.retirees.set(new Set());
     this.retireesSimulees.set(new Set());
@@ -523,6 +640,7 @@ export class ImportListeTableur implements OnInit {
     const entree = evenement.target as HTMLInputElement;
     const fichier = entree.files?.[0] ?? null;
     this.fichier.set(fichier);
+    this.corrections.set([]);
     entree.value = '';
     this.oublierApercu('fichier');
 
@@ -551,6 +669,30 @@ export class ImportListeTableur implements OnInit {
 
   private jour(iso: string): string {
     return formatDate(iso, 'EEEE d MMMM', this.locale);
+  }
+
+  protected creerVille(v: VilleInconnue): void {
+    this.nomACreer = v.nom;
+    this.formulaireVille().creer(v.nom);
+  }
+
+  /** Le nom enregistré peut différer de celui du fichier (accents, faute) : on relie alors les deux. */
+  protected async villeEnregistree({ ville }: VilleEnregistree): Promise<void> {
+    const de = this.nomACreer;
+    if (de && de !== ville.nom)
+      this.corrections.update((c) => [...c.filter((x) => x.de !== de), { de, par: ville.nom }]);
+    this.villeCreee.set(ville.nom);
+    await Promise.all([this.territoire.charger(), this.envoyer(true)]);
+  }
+
+  protected async corriger(v: VilleInconnue, par: string): Promise<void> {
+    this.corrections.update((c) => [...c, { de: v.nom, par }]);
+    await this.envoyer(true);
+  }
+
+  protected async annulerCorrection(de: string): Promise<void> {
+    this.corrections.update((c) => c.filter((x) => x.de !== de));
+    await this.envoyer(true);
   }
 
   protected basculer(ligne: number): void {
@@ -629,6 +771,11 @@ export class ImportListeTableur implements OnInit {
     const formulaire = new FormData();
     formulaire.append('fichier', fichier);
     if (this.ville !== PLUSIEURS_VILLES) formulaire.append('ville', this.ville);
+    else
+      this.corrections().forEach(({ de, par }, i) => {
+        formulaire.append(`remplacer_villes[${i}][de]`, de);
+        formulaire.append(`remplacer_villes[${i}][par]`, par);
+      });
     formulaire.append('premier_jour', this.premierJour);
     formulaire.append('dernier_jour', this.dernierJour);
     formulaire.append('simulation', simulation ? '1' : '0');

@@ -10,11 +10,12 @@ import { TerritoireService } from '../../noyau/territoire.service';
 import { Pagination, Signalement } from '../../noyau/types';
 import { EtatChargement } from '../../ui/chargement';
 import { PaginationListe } from '../../ui/pagination';
+import { ListeRecherche } from '../../ui/liste-recherche';
 
 /** Erreurs remontées par les usagers : corriger la fiche, puis traiter ou rejeter avec un commentaire. */
 @Component({
   selector: 'app-signalements',
-  imports: [FormsModule, RouterLink, DatePipe, PaginationListe, EtatChargement],
+  imports: [FormsModule, RouterLink, DatePipe, PaginationListe, EtatChargement, ListeRecherche],
   template: `
     <h1>Signalements</h1>
     <p class="mt-1 text-sm text-texte-2">Erreurs signalées depuis l'app. Corrigez la fiche, puis clôturez avec un mot d'explication.</p>
@@ -29,10 +30,7 @@ import { PaginationListe } from '../../ui/pagination';
         @for (m of motifs; track m[0]) { <option [value]="m[0]">{{ m[1] }}</option> }
       </select>
       @if (session.estAdmin()) {
-        <select name="ville" class="champ max-w-xs" [(ngModel)]="ville" (change)="charger(1)">
-          <option value="">Toutes les villes</option>
-          @for (v of territoire.villes(); track v.id) { <option [value]="v.id">{{ v.nom }}</option> }
-        </select>
+        <app-liste-recherche name="ville" libelle="Ville" class="max-w-xs" choixVide="Toutes les villes" [options]="territoire.villes()" [(ngModel)]="ville" (ngModelChange)="charger(1)" />
       }
     </div>
 

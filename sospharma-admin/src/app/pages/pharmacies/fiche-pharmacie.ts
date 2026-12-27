@@ -11,6 +11,7 @@ import { Pharmacie, Plage, Reference } from '../../noyau/types';
 import { EtatChargement } from '../../ui/chargement';
 import { NumerosPharmacie } from './numeros-pharmacie';
 import { PhotoFacade } from './photo-facade';
+import { ListeRecherche } from '../../ui/liste-recherche';
 
 interface Formulaire {
   nom: string;
@@ -35,6 +36,7 @@ interface Formulaire {
     EtatChargement,
     NumerosPharmacie,
     PhotoFacade,
+    ListeRecherche,
   ],
   template: `
     <a
@@ -98,12 +100,13 @@ interface Formulaire {
               </div>
               <div>
                 <label class="etiquette" for="zone">Commune</label>
-                <select id="zone" name="zone" class="champ" [(ngModel)]="f.zone">
-                  <option value="">Non rattachée</option>
-                  @for (z of zones(); track z.id) {
-                    <option [value]="z.id">{{ z.nom }}</option>
-                  }
-                </select>
+                <app-liste-recherche
+                  idChamp="zone"
+                  name="zone"
+                  choixVide="Non rattachée"
+                  [options]="zones()"
+                  [(ngModel)]="f.zone"
+                />
               </div>
               <div>
                 <label class="etiquette" for="lat">Latitude</label>

@@ -10,6 +10,7 @@ import { TerritoireService } from '../../noyau/territoire.service';
 import { Compte, Pagination, Role } from '../../noyau/types';
 import { EtatChargement } from '../../ui/chargement';
 import { PaginationListe } from '../../ui/pagination';
+import { ListeRecherche } from '../../ui/liste-recherche';
 
 interface Formulaire {
   id: string | null;
@@ -24,7 +25,7 @@ interface Formulaire {
 /** Comptes de l'équipe, des pharmaciens et des agents terrain (admin seulement). */
 @Component({
   selector: 'app-comptes',
-  imports: [FormsModule, DatePipe, LucideAngularModule, PaginationListe, EtatChargement],
+  imports: [FormsModule, DatePipe, LucideAngularModule, PaginationListe, EtatChargement, ListeRecherche],
   template: `
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
@@ -56,10 +57,7 @@ interface Formulaire {
         @if (f.role === 'editeur_ville') {
           <div>
             <label class="etiquette" for="ville">Ville</label>
-            <select id="ville" name="ville" class="champ" required [(ngModel)]="f.ville">
-              <option value="" disabled>Choisir…</option>
-              @for (v of territoire.villes(); track v.id) { <option [value]="v.id">{{ v.nom }}</option> }
-            </select>
+            <app-liste-recherche idChamp="ville" name="ville" required [options]="territoire.villes()" [(ngModel)]="f.ville" />
           </div>
         }
         @if (f.role === 'agent_terrain') {

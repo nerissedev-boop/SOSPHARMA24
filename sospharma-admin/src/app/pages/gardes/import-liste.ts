@@ -2,7 +2,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ArrowLeft, FileUp, LucideAngularModule, Search } from 'lucide-angular';
+import { ArrowLeft, FileUp, LucideAngularModule } from 'lucide-angular';
 import { firstValueFrom } from 'rxjs';
 import { ApiService, messageErreur } from '../../noyau/api.service';
 import {
@@ -20,6 +20,7 @@ import {
   Pharmacie,
 } from '../../noyau/types';
 import { ImportListeTableur } from './import-liste-tableur';
+import { ListeRecherche, OptionListe } from '../../ui/liste-recherche';
 
 /** Ligne de relecture : l'entrée analysée et la décision de l'équipe. */
 interface Ligne {
@@ -27,8 +28,6 @@ interface Ligne {
   action: ActionListe;
   /** Fiche à rattacher : celle trouvée par l'API, ou une autre choisie à la main. */
   pharmacie: { id: string; nom: string } | null;
-  recherche: string;
-  resultats: Pharmacie[];
   ouverte: boolean;
 }
 
@@ -47,6 +46,7 @@ type Filtre = 'toutes' | 'a_relire' | 'trouvee' | 'a_verifier' | 'inconnue';
     DecimalPipe,
     LucideAngularModule,
     ImportListeTableur,
+    ListeRecherche,
   ],
   template: `
     <a
@@ -243,37 +243,14 @@ type Filtre = 'toutes' | 'a_relire' | 'trouvee' | 'a_verifier' | 'inconnue';
                         {{ l.ouverte ? 'Fermer' : 'Choisir une autre fiche' }}
                       </button>
                       @if (l.ouverte) {
-                        <div class="mt-1 flex gap-1">
-                          <input
-                            class="champ py-1 text-xs"
-                            [name]="'q' + l.entree.rang"
-                            [(ngModel)]="l.recherche"
-                            placeholder="Nom de la fiche"
-                            aria-label="Nom de la fiche à rattacher"
-                            (keydown.enter)="chercher(l); $event.preventDefault()"
-                          />
-                          <button
-                            type="button"
-                            class="bouton-secondaire px-2 py-1"
-                            (click)="chercher(l)"
-                            aria-label="Chercher"
-                          >
-                            <lucide-icon [img]="Search" [size]="14" />
-                          </button>
-                        </div>
-                        @for (p of l.resultats; track p.id) {
-                          <button
-                            type="button"
-                            class="mt-1 block w-full rounded px-2 py-1 text-left text-xs hover:bg-marque-clair"
-                            (click)="choisir(l, p)"
-                          >
-                            {{ p.nom }}
-                            <span class="text-texte-2"
-                              >· {{ p.ville?.nom }} {{ p.zone?.nom ?? '' }}
-                              {{ p.telephone ?? '' }}</span
-                            >
-                          </button>
-                        }
+                        <app-liste-recherche
+                          class="mt-1"
+                          libelle="Nom de la fiche à rattacher"
+                          placeholder="Nom de la fiche"
+                          [depart]="l.entree.liste.nom"
+                          [chercher]="chercher"
+                          (choisie)="choisir(l, $event)"
+                        />
                       }
                     </td>
                   </tr>
@@ -461,7 +438,6 @@ export class ImportListe {
 
   protected readonly ArrowLeft = ArrowLeft;
   protected readonly FileUp = FileUp;
-  protected readonly Search = Search;
 
   protected compte(statut: string): number {
     return this.lignes().filter((l) => l.entree.statut === statut).length;
@@ -516,8 +492,6 @@ export class ImportListe {
           pharmacie: entree.pharmacie
             ? { id: entree.pharmacie.id, nom: entree.pharmacie.nom }
             : null,
-          recherche: entree.liste.nom,
-          resultats: [],
           ouverte: false,
         })),
       );
@@ -529,25 +503,21 @@ export class ImportListe {
     }
   }
 
-  protected async chercher(l: Ligne): Promise<void> {
-    const q = l.recherche.trim();
-    if (q.length < 2) return;
-    try {
-      const r = await firstValueFrom(
-        this.api.page<Pharmacie>('admin/pharmacies', { q, 'filter[actif]': 1, per_page: 8 }),
-      );
-      l.resultats = r.donnees;
-      this.lignes.update((liste) => [...liste]);
-    } catch (e) {
-      this.erreur.set(messageErreur(e));
-    }
-  }
+  protected readonly chercher = async (q: string): Promise<OptionListe[]> => {
+    const r = await firstValueFrom(
+      this.api.page<Pharmacie>('admin/pharmacies', { q, 'filter[actif]': 1, per_page: 8 }),
+    );
+    return r.donnees.map((p) => ({
+      id: p.id,
+      nom: p.nom,
+      detail: [p.ville?.nom, p.zone?.nom, p.telephone].filter(Boolean).join(' '),
+    }));
+  };
 
-  protected choisir(l: Ligne, p: Pharmacie): void {
+  protected choisir(l: Ligne, p: OptionListe): void {
     l.pharmacie = { id: p.id, nom: p.nom };
     l.action = 'rattacher';
     l.ouverte = false;
-    l.resultats = [];
     this.lignes.update((liste) => [...liste]);
     this.majBilan();
   }

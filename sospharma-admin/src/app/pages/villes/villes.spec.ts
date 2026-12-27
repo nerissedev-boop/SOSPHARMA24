@@ -163,7 +163,7 @@ describe('Villes', () => {
 
     const a = [...ligne('Abidjan').querySelectorAll('td')].map((td) => texte(td));
     expect(a).toEqual([
-      'Abidjan 13 communes',
+      'Abidjan 13 communes Modifier',
       'Ouverte',
       '1 240 dont 31 avec position à confirmer',
       '12 → 19 déc. · 96 pharmacies',
@@ -230,6 +230,80 @@ describe('Villes', () => {
     expect(texte(racine().querySelector('.succes'))).toBe('Bouaké est ouverte dans l’app.');
   });
 
+  const formulaire = () => racine().querySelector('app-formulaire-ville dialog')!;
+  async function saisir(id: string, valeur: string): Promise<void> {
+    const champ = racine().querySelector<HTMLInputElement>(`#${id}`)!;
+    champ.value = valeur;
+    champ.dispatchEvent(new Event('input'));
+    await stable();
+  }
+
+  it('ajoute une ville connue : le centre se remplit, puis la liste est relue', async () => {
+    await repondreListe();
+    bouton(racine(), 'Ajouter une ville').click();
+    http
+      .expectOne((r) => r.url === `${base}/admin/villes/catalogue`)
+      .flush({ success: true, data: [{ nom: 'Séguéla', centre: { lat: 7.9614, lng: -6.6702 } }] });
+    await stable();
+
+    await saisir('ville-nom', 'seguela');
+    expect(racine().querySelector<HTMLInputElement>('#ville-latitude')!.value).toBe('7.9614');
+    expect(texte(formulaire())).toContain('Centre rempli d’après OpenStreetMap.');
+    await saisir('ville-nom', 'Séguéla');
+
+    bouton(formulaire(), 'Créer la ville').click();
+    const req = http.expectOne(`${base}/admin/villes`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      pays: 'CI',
+      statut: 'bientot',
+      nom: 'Séguéla',
+      latitude: 7.9614,
+      longitude: -6.6702,
+    });
+    req.flush({ success: true, data: { id: 'vi_seg', nom: 'Séguéla', statut: 'bientot' } });
+    await stable();
+    await repondreListe([abidjan, ville('vi_seg', 'Séguéla', 'bientot')]);
+
+    expect(texte(racine().querySelector('.succes'))).toContain('Séguéla est ajoutée');
+    expect(ligne('Séguéla')).toBeTruthy();
+  });
+
+  it('modifie une ville : position collée d’un bloc, refus de l’API sous son champ', async () => {
+    await repondreListe();
+    bouton(ligne('Bouaké'), 'Modifier').click();
+    await stable();
+    expect(texte(formulaire().querySelector('h2'))).toBe('Modifier Bouaké');
+    await saisir('ville-latitude', '7.7000, -5.0400');
+    await saisir('ville-nom', 'Korhogo');
+
+    bouton(formulaire(), 'Enregistrer les changements').click();
+    const refus = http.expectOne(`${base}/admin/villes/vi_bke`);
+    expect(refus.request.method).toBe('PATCH');
+    expect(refus.request.body).toEqual({ nom: 'Korhogo', latitude: 7.7, longitude: -5.04 });
+    refus.flush(
+      {
+        success: false,
+        error: {
+          code: 'VALIDATION_FAILED',
+          message: 'Korhogo existe déjà.',
+          details: { nom: ['Korhogo existe déjà.'] },
+        },
+      },
+      { status: 422, statusText: 'Unprocessable Content' },
+    );
+    await stable();
+    expect(texte(racine().querySelector('#erreur-ville-nom'))).toBe('Korhogo existe déjà.');
+
+    await saisir('ville-nom', 'Bouaké-Ville');
+    bouton(formulaire(), 'Enregistrer les changements').click();
+    http
+      .expectOne(`${base}/admin/villes/vi_bke`)
+      .flush({ success: true, data: { id: 'vi_bke', nom: 'Bouaké-Ville' } });
+    await stable();
+    expect(texte(ligne('Bouaké-Ville').querySelectorAll('td')[2])).toContain('8');
+  });
+
   it('annuler ferme la confirmation sans rien envoyer', async () => {
     await repondreListe();
 
@@ -291,13 +365,13 @@ describe('Villes', () => {
     statut.value = 'bientot';
     statut.dispatchEvent(new Event('change'));
     await stable();
-    expect(nomsAffiches()).toEqual(['Bouaké 1 commune', 'Korhogo 1 commune']);
+    expect(nomsAffiches()).toEqual(['Bouaké 1 commune Modifier', 'Korhogo 1 commune Modifier']);
 
     const recherche = racine().querySelector('#recherche') as HTMLInputElement;
     recherche.value = 'bouake';
     recherche.dispatchEvent(new Event('input'));
     await stable();
-    expect(nomsAffiches()).toEqual(['Bouaké 1 commune']);
+    expect(nomsAffiches()).toEqual(['Bouaké 1 commune Modifier']);
     expect(racine().querySelector('tfoot')).toBeNull();
 
     statut.value = 'ouverte';

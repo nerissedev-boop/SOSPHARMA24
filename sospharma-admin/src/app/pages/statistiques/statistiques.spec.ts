@@ -84,6 +84,7 @@ describe('Statistiques', () => {
     champ.value = valeur;
     champ.dispatchEvent(new Event(champ instanceof HTMLSelectElement ? 'change' : 'input'));
     if (champ instanceof HTMLInputElement) champ.dispatchEvent(new Event('change'));
+    if (champ.getAttribute('role') === 'combobox') champ.dispatchEvent(new Event('blur'));
     await stable();
   }
 
@@ -204,7 +205,7 @@ describe('Statistiques', () => {
 
   it('une réponse lente n’écrase pas celle de la dernière demande', async () => {
     const lente = attendue();
-    await choisir('ville', 'vi_abj');
+    await choisir('ville', 'Abidjan');
     const derniere = attendue();
 
     const abidjan = reponse();
@@ -218,7 +219,7 @@ describe('Statistiques', () => {
 
   it('filtre par ville avec l’id public', async () => {
     await repondre(attendue());
-    await choisir('ville', 'vi_abj');
+    await choisir('ville', 'Abidjan');
 
     const req = attendue();
     expect(req.request.params.get('ville')).toBe('vi_abj');
@@ -289,6 +290,6 @@ describe('Statistiques', () => {
 
     expect(texte()).toContain('Aucun téléphone n’a encore installé l’app.');
     expect(racine().querySelector('table')).toBeNull();
-    expect(racine().querySelector('svg')).toBeNull();
+    expect(racine().querySelector('app-courbe-actifs')).toBeNull();
   });
 });

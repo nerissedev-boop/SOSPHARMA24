@@ -289,6 +289,45 @@ describe('ImportListeTableur', () => {
     ]);
   });
 
+  it('corrige une ville mal écrite et crée une ville inconnue, puis simule à nouveau', async () => {
+    const territoire = TestBed.inject(TerritoireService);
+    Object.assign(territoire, {
+      catalogue: () => Promise.resolve([{ nom: 'Oumé', centre: { lat: 6.3824, lng: -5.4176 } }]),
+      creerVille: vi.fn(() => Promise.resolve({ id: 'vi_oume', nom: 'Oumé' })),
+    });
+    HTMLDialogElement.prototype.showModal ??= () => undefined;
+    HTMLDialogElement.prototype.close ??= () => undefined;
+    fixture.componentInstance['ville'] = PLUSIEURS_VILLES;
+    const oume = { nom: 'OUMÉ', lignes: 2, suggestion: null };
+    await repondre(
+      await cliquer('Simuler'),
+      bilan({
+        villes_inconnues: [{ nom: 'Yamoussokro', lignes: 1, suggestion: 'Yamoussoukro' }, oume],
+      }),
+    );
+    expect(texte()).toContain('2 villes inconnues');
+    expect(texte()).toMatch(/Vouliez-vous dire Yamoussoukro\s\?/);
+
+    const corrigee = await cliquer('Remplacer par Yamoussoukro');
+    const corps = corrigee.request.body as FormData;
+    expect(corps.get('simulation')).toBe('1');
+    expect(corps.get('remplacer_villes[0][de]')).toBe('Yamoussokro');
+    expect(corps.get('remplacer_villes[0][par]')).toBe('Yamoussoukro');
+    await repondre(corrigee, bilan({ villes_inconnues: [oume] }));
+    expect(texte()).toMatch(/« Yamoussokro » est lu comme Yamoussoukro\./);
+
+    bouton('Créer la ville')!.click();
+    await stable();
+    await stable();
+    expect(racine().querySelector<HTMLInputElement>('#ville-longitude')!.value).toBe('-5.4176');
+    racine().querySelector<HTMLButtonElement>('app-formulaire-ville [type=submit]')!.click();
+    await stable();
+    const finale = http.expectOne(url);
+    expect(territoire.creerVille).toHaveBeenCalledOnce();
+    await repondre(finale, bilan({ villes_inconnues: [] }));
+    expect(texte()).toContain('Oumé est créée');
+  });
+
   it('affiche les erreurs 422 sous leur champ', async () => {
     const requete = await cliquer('Simuler');
     requete.flush(
@@ -353,6 +392,22 @@ describe('periodeDuNom', () => {
     expect(periodeDuNom('garde_26-01_janvier_2027.csv', aujourdhui)).toEqual({
       premierJour: '2026-12-26',
       dernierJour: '2027-01-01',
+    });
+  });
+
+  it('lit un mois à chaque bout, l’année étant celle du dernier jour', () => {
+    const attendu = { premierJour: '2026-12-26', dernierJour: '2027-01-01' };
+    for (const nom of [
+      'pharmacies_interieur_26-decembre_01-janvier_2027.csv',
+      'Garde du 26 décembre au 1er janvier 2027.csv',
+      'garde_26-decembre-2026_01-janvier-2027.csv',
+      'garde du 26 décembre au 1 janvier.csv',
+      'garde_26-01_janvier.csv',
+    ])
+      expect(periodeDuNom(nom, aujourdhui), nom).toEqual(attendu);
+    expect(periodeDuNom('garde_28-novembre_04-decembre_2026.csv', aujourdhui)).toEqual({
+      premierJour: '2026-11-28',
+      dernierJour: '2026-12-04',
     });
   });
 

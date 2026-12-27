@@ -1,7 +1,13 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
-import { Pays, StatutVille, Ville, VilleAdmin } from './types';
+import { Pays, StatutVille, Ville, VilleAdmin, VilleCatalogue } from './types';
+
+export interface DonneesVille {
+  nom: string;
+  latitude: number;
+  longitude: number;
+}
 
 /** Villes de tous les pays, lues une fois par les routes publiques, pour remplir les filtres. */
 @Injectable({ providedIn: 'root' })
@@ -46,5 +52,28 @@ export class TerritoireService {
   /** Les indicateurs peuvent manquer dans la réponse : on garde alors ceux de la liste. */
   changerStatut(id: string, statut: StatutVille): Promise<Partial<VilleAdmin>> {
     return firstValueFrom(this.api.patch<Partial<VilleAdmin>>(`admin/villes/${id}`, { statut }));
+  }
+
+  catalogue(pays: string): Promise<VilleCatalogue[]> {
+    return firstValueFrom(this.api.get<VilleCatalogue[]>('admin/villes/catalogue', { pays }));
+  }
+
+  async creerVille(pays: string, donnees: DonneesVille): Promise<VilleAdmin> {
+    const ville = await firstValueFrom(
+      this.api.post<VilleAdmin>('admin/villes', { pays, statut: 'bientot', ...donnees }),
+    );
+    this.oublier();
+    return ville;
+  }
+
+  async modifierVille(id: string, donnees: DonneesVille): Promise<VilleAdmin> {
+    const ville = await firstValueFrom(this.api.patch<VilleAdmin>(`admin/villes/${id}`, donnees));
+    this.oublier();
+    return ville;
+  }
+
+  /** Les listes déroulantes relisent les villes à leur prochaine ouverture. */
+  private oublier(): void {
+    this.charge = null;
   }
 }

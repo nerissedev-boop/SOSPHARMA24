@@ -7,11 +7,12 @@ import { ApiService, messageErreur } from '../../noyau/api.service';
 import { TerritoireService } from '../../noyau/territoire.service';
 import { BilanImportPharmacies, Reference } from '../../noyau/types';
 import { ApercuImport, FiltreApercu, telechargerModele } from './apercu-import';
+import { ListeRecherche } from '../../ui/liste-recherche';
 
 /** Remplir l'annuaire d'une ville depuis un tableur : la pharmacie existe → mise à jour, sinon création. */
 @Component({
   selector: 'app-import-pharmacies',
-  imports: [FormsModule, RouterLink, LucideAngularModule, ApercuImport],
+  imports: [FormsModule, RouterLink, LucideAngularModule, ApercuImport, ListeRecherche],
   template: `
     <a
       routerLink="/pharmacies"
@@ -41,18 +42,13 @@ import { ApercuImport, FiltreApercu, telechargerModele } from './apercu-import';
       <div class="grid gap-4 sm:grid-cols-2">
         <div>
           <label class="etiquette" for="ville">Ville</label>
-          <select
-            id="ville"
+          <app-liste-recherche
+            idChamp="ville"
             name="ville"
-            class="champ"
+            [options]="territoire.villes()"
             [(ngModel)]="ville"
             (ngModelChange)="changerVille()"
-          >
-            <option value="" disabled>Choisir…</option>
-            @for (v of territoire.villes(); track v.id) {
-              <option [value]="v.id">{{ v.nom }}</option>
-            }
-          </select>
+          />
         </div>
         <div>
           <span class="etiquette">Fichier CSV</span>

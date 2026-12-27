@@ -7,6 +7,7 @@ import { TerritoireService } from '../../noyau/territoire.service';
 import { Regroupement, StatistiquesUtilisateurs } from '../../noyau/types';
 import { EtatChargement } from '../../ui/chargement';
 import { CourbeActifs } from './courbe-actifs';
+import { ListeRecherche } from '../../ui/liste-recherche';
 
 export type Periode = '30j' | '90j' | '12m' | 'dates';
 
@@ -42,7 +43,7 @@ export function bornes(
 /** Téléphones qui ont installé puis ouvert l'app, comptés sans rien savoir de leurs propriétaires. */
 @Component({
   selector: 'app-statistiques',
-  imports: [FormsModule, DatePipe, DecimalPipe, EtatChargement, CourbeActifs],
+  imports: [FormsModule, DatePipe, DecimalPipe, EtatChargement, CourbeActifs, ListeRecherche],
   template: `
     <h1>Statistiques</h1>
     <p class="mt-1 text-sm text-texte-2">Installations et ouvertures de l’app grand public.</p>
@@ -107,12 +108,14 @@ export function bornes(
       </div>
       <div>
         <label class="etiquette" for="ville">Ville</label>
-        <select id="ville" name="ville" class="champ" [(ngModel)]="ville" (change)="charger()">
-          <option value="">Toutes les villes</option>
-          @for (v of territoire.villes(); track v.id) {
-            <option [value]="v.id">{{ v.nom }}</option>
-          }
-        </select>
+        <app-liste-recherche
+          name="ville"
+          idChamp="ville"
+          choixVide="Toutes les villes"
+          [options]="territoire.villes()"
+          [(ngModel)]="ville"
+          (ngModelChange)="charger()"
+        />
       </div>
       @if (erreurDates()) {
         <p id="erreur-dates" class="w-full text-sm text-alerte-texte" role="alert">
