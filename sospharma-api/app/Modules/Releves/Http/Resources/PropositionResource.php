@@ -37,7 +37,7 @@ class PropositionResource extends JsonResource
             'nom' => (string) (($this->type === TypeReleve::MiseAJour ? $this->resource->getAttribute('pharmacie_nom') : null)
                 ?? $this->champsRetenus()['nom'] ?? ''),
             'ville' => $this->relationLoaded('ville') ? ['id' => $this->ville->id_public, 'nom' => $this->ville->nom] : null,
-            'photo_facade_recue' => $this->relationLoaded('photos') && $this->photo(TypePhoto::Facade) !== null,
+            'photo_facade_recue' => $this->estEfface() || ($this->relationLoaded('photos') && $this->photo(TypePhoto::Facade) !== null),
             // Fiche publiée, pour l'ouvrir depuis « Mes propositions » (en ligne seulement).
             'pharmacie_id' => $statut === 'en_ligne' ? $this->resource->getAttribute('pharmacie_id_public') : null,
             'motif_refus' => $statut === 'refusee' ? $this->commentaire : null,

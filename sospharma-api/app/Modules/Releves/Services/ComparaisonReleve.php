@@ -30,7 +30,9 @@ final class ComparaisonReleve
 
         $apres = $releve->champsRetenus();
         unset($apres['assurances_proposees']);
-        $apres['position'] = ['lat' => $releve->lat(), 'lng' => $releve->lng()];
+        if (! $releve->estEfface()) {
+            $apres['position'] = ['lat' => $releve->lat(), 'lng' => $releve->lng()];
+        }
 
         $lignes = [];
         foreach ($apres as $champ => $valeur) {

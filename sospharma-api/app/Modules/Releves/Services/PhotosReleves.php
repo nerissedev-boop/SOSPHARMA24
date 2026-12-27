@@ -136,6 +136,29 @@ final class PhotosReleves
         return ['chemin' => $photo->chemin, 'type' => $photo->mime];
     }
 
+    /**
+     * Effacement définitif des fichiers privés d'un relevé (la copie publique de la façade reste).
+     *
+     * @return bool faux si le dossier n'a pas pu être effacé
+     */
+    public function effacerOriginaux(Releve $releve): bool
+    {
+        $dossier = self::DOSSIER_PRIVE.'/'.$releve->id_public;
+        try {
+            $disque = Storage::disk(self::DISQUE_PRIVE);
+            $efface = ! $disque->directoryExists($dossier) || $disque->deleteDirectory($dossier);
+        } catch (Throwable $e) {
+            Log::warning('Photos de relevé non effacées', ['releve' => $releve->id_public, 'erreur' => $e->getMessage()]);
+
+            return false;
+        }
+        if (! $efface) {
+            Log::warning('Photos de relevé non effacées', ['releve' => $releve->id_public]);
+        }
+
+        return $efface;
+    }
+
     public function supprimerPublic(string $chemin): void
     {
         $this->publiques->supprimer($chemin);

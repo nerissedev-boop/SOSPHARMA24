@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Releves\Http\Resources;
 
+use App\Commun\Support\Dates;
 use App\Modules\Releves\Models\Releve;
 use App\Modules\Releves\Services\ReceptionPropositions;
 use Illuminate\Http\Request;
@@ -42,6 +43,7 @@ class ReleveAdminResource extends ReleveResource
             'position_simulee' => $this->position_simulee,
             'champs_ecartes' => $this->champs_ecartes ?? [],
             'alertes' => $this->alertes(),
+            'donnees_effacees_le' => Dates::iso($this->donnees_effacees_le),
             'traite_par' => $this->relationLoaded('traitePar') && $this->traitePar !== null
                 ? ['id' => $this->traitePar->id_public, 'nom' => $this->traitePar->nom] : null,
         ];
@@ -55,7 +57,7 @@ class ReleveAdminResource extends ReleveResource
     {
         return array_keys(array_filter([
             'photo_loin' => $this->ecart_fiche_m > ReceptionPropositions::ECART_FICHE_ALERTE_M,
-            'position_fiche_absente' => $this->estMiseAJourUsager() && $this->ecart_fiche_m === null,
+            'position_fiche_absente' => $this->estMiseAJourUsager() && $this->ecart_fiche_m === null && ! $this->estEfface(),
             'hors_zone' => $this->resource->getAttribute('hors_zone') === true,
             'position_simulee' => $this->position_simulee === true,
             'autres_en_attente' => ($this->detail['autres_en_attente'] ?? []) !== [],

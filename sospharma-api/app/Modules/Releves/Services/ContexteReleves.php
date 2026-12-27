@@ -35,7 +35,7 @@ final class ContexteReleves
     {
         $positions = [];
         foreach ($releves as $cle => $releve) {
-            if ($releve->estMiseAJourUsager()) {
+            if ($releve->estMiseAJourUsager() && ! $releve->estEfface()) {
                 $positions[$cle] = ['lat' => $releve->lat(), 'lng' => $releve->lng()];
             }
         }

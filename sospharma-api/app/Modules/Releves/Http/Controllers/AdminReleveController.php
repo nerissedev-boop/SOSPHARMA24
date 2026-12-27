@@ -92,7 +92,7 @@ class AdminReleveController extends Controller
             ] : null,
             'comparaison' => $comparaison->comparer($releve),
             // « ecarte_par_usager » : l'usager a vu cette pharmacie avant d'envoyer sa proposition et a répondu « Non, c'est une autre ».
-            'doublons' => array_map(
+            'doublons' => $releve->estEfface() ? [] : array_map(
                 fn (array $d): array => ($r = (new DoublonResource($d))->resolve($request)) + ['ecarte_par_usager' => in_array($r['id'] ?? null, $releve->doublons_ecartes ?? [], true)],
                 $doublons->autour($releve->lat(), $releve->lng(), DetectionDoublons::RAYON_M, DetectionDoublons::LIMITE_MAX, $releve->pharmacie_id),
             ),

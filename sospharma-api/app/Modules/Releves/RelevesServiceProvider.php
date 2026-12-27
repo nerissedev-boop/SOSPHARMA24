@@ -8,6 +8,7 @@ use App\Commun\Erreurs\CodeErreur;
 use App\Commun\FournisseurModule;
 use App\Commun\Http\ApiResponse;
 use App\Commun\Http\AppareilCourant;
+use App\Modules\Releves\Console\EffacerDonneesUsagers;
 use App\Modules\Releves\Console\ReprendrePositionsConfirmees;
 use App\Modules\Releves\Models\Releve;
 use App\Modules\Releves\Policies\RelevePolicy;
@@ -28,7 +29,7 @@ class RelevesServiceProvider extends FournisseurModule
         Gate::policy(Releve::class, RelevePolicy::class);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ReprendrePositionsConfirmees::class]);
+            $this->commands([ReprendrePositionsConfirmees::class, EffacerDonneesUsagers::class]);
         }
 
         // Limites lues à chaque requête (et non au démarrage) : modifiables par la configuration.

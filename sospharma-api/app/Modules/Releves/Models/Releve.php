@@ -30,9 +30,9 @@ use Illuminate\Support\Carbon;
  * @property int $ville_id
  * @property int|null $pharmacie_id
  * @property TypeReleve $type
- * @property string $latitude
- * @property string $longitude
- * @property string $precision_m
+ * @property string|null $latitude null : effacée 12 mois après la décision (envoi d'usager)
+ * @property string|null $longitude
+ * @property string|null $precision_m
  * @property int|null $ajustement_m
  * @property bool|null $position_simulee
  * @property int|null $ecart_fiche_m
@@ -47,6 +47,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $recu_le
  * @property int|null $traite_par
  * @property Carbon|null $traite_le
+ * @property Carbon|null $donnees_effacees_le
  * @property-read User|null $agent
  * @property-read User|null $traitePar
  * @property-read Ville $ville
@@ -64,7 +65,7 @@ class Releve extends Model
         'id_public', 'identifiant_client', 'origine', 'agent_id', 'appareil_id', 'ville_id', 'pharmacie_id', 'type',
         'latitude', 'longitude', 'precision_m', 'ajustement_m', 'position_simulee', 'ecart_fiche_m',
         'champs', 'corrections', 'champs_ecartes', 'fiche_avant', 'doublons_ecartes',
-        'statut', 'commentaire', 'releve_le', 'recu_le', 'traite_par', 'traite_le',
+        'statut', 'commentaire', 'releve_le', 'recu_le', 'traite_par', 'traite_le', 'donnees_effacees_le',
     ];
 
     protected function casts(): array
@@ -87,6 +88,7 @@ class Releve extends Model
             'releve_le' => 'datetime',
             'recu_le' => 'datetime',
             'traite_le' => 'datetime',
+            'donnees_effacees_le' => 'datetime',
         ];
     }
 
@@ -138,6 +140,12 @@ class Releve extends Model
     public function estMiseAJourUsager(): bool
     {
         return $this->estPublic() && $this->type === TypeReleve::MiseAJour && ! isset($this->champs['nom']);
+    }
+
+    /** Photo d'origine et position effacées (EffacerDonneesUsagers) : ne plus appeler lat() ni lng(). */
+    public function estEfface(): bool
+    {
+        return $this->donnees_effacees_le !== null;
     }
 
     public function lat(): float

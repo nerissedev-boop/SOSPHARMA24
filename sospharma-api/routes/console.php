@@ -29,3 +29,6 @@ Schedule::command('notifications:purger-activite')->dailyAt('03:15')->withoutOve
 
 // Ménage : signalements et messages au support de plus de 12 mois (page Confidentialité de l'app).
 Schedule::command('donnees:effacer-envois-anciens')->dailyAt('03:30')->withoutOverlapping();
+
+// Ménage : photo d'origine et position des envois d'usagers, 12 mois après la décision de l'équipe (même page).
+Schedule::command('releves:effacer-donnees-usagers')->dailyAt('03:45')->withoutOverlapping();

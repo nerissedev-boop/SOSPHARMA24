@@ -37,6 +37,7 @@ class ReprendrePositionsConfirmees extends Command
             ->where('statut', StatutReleve::Valide)
             ->whereNotNull('pharmacie_id')
             ->whereNotNull('traite_le')
+            ->whereNotNull('latitude')
             ->orderByDesc('traite_le')
             ->get(['id', 'pharmacie_id', 'latitude', 'longitude', 'champs_ecartes', 'traite_le'])
             // Une position écartée par l'équipe ne confirme rien.
