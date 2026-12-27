@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { Linking, Share, StyleSheet } from 'react-native';
 
 import { appeler, reinitialiserDemoAgent, type Pharmacie } from '@/commun/api';
-import { usePreferences, useSession, useVisite } from '@/commun/lib';
+import { usePreferences, useSession, useSessionAgent, useVisite } from '@/commun/lib';
 import { creerClientTest, rendre } from '@/commun/lib/tests/rendu';
 import { jetonsJour } from '@/commun/theme';
 
@@ -34,6 +34,7 @@ beforeEach(() => {
   reinitialiserDemoAgent();
   useSession.setState({ position: { latitude: 5.36, longitude: -3.98 } });
   usePreferences.setState({ mesAssurances: ASSURANCES_INITIALES, zone: null });
+  useSessionAgent.setState({ agent: null });
 });
 
 describe('Fiche pharmacie', () => {
@@ -46,6 +47,25 @@ describe('Fiche pharmacie', () => {
     }
     expect(await screen.findByTestId('fiche-horaires')).toBeTruthy();
     expect(screen.queryByTestId('fiche-chargement')).toBeNull();
+  });
+
+  it('usager : « Mettre à jour cette fiche » ouvre la mise à jour, sans les boutons des agents', async () => {
+    mockParams = { id: 'ph_0155' };
+    await rendre(<Fiche />);
+    await fireEvent.press(await screen.findByRole('link', { name: 'Mettre à jour cette fiche' }));
+    expect(mockRouteur.push).toHaveBeenCalledWith({ pathname: '/pharmacie/[id]/mettre-a-jour', params: { id: 'ph_0155' } });
+    expect(screen.queryByTestId('bouton-mettre-a-jour-fiche')).toBeNull();
+    expect(screen.queryByTestId('bouton-numeros-fiche')).toBeNull();
+  });
+
+  it('agent : garde son relevé et les numéros, sans le lien des usagers', async () => {
+    mockParams = { id: 'ph_0155' };
+    useSessionAgent.setState({ agent: { id: 'cp_1', prenom: 'Koffi', nom: 'Yao', ville: 'Abidjan', villes: [{ id: 'abj', nom: 'Abidjan' }] } });
+    await rendre(<Fiche />);
+    await fireEvent.press(await screen.findByTestId('bouton-mettre-a-jour-fiche'));
+    expect(mockRouteur.push).toHaveBeenCalledWith({ pathname: '/releve/position', params: { pharmacie: 'ph_0155' } });
+    expect(screen.getByTestId('bouton-numeros-fiche')).toBeTruthy();
+    expect(screen.queryByTestId('lien-mettre-a-jour')).toBeNull();
   });
 
   it('horaires : ceux du jour, puis les 7 jours du lundi au dimanche en dépliant', async () => {

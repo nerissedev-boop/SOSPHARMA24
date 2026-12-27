@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { positionSimulee, signalerErreur } from '@/commun/lib';
 
@@ -10,7 +11,16 @@ export type EtatPosition =
   | { statut: 'attente' }
   | { statut: 'refusee' }
   | { statut: 'erreur' }
-  | { statut: 'ok'; latitude: number; longitude: number; precision: number };
+  | {
+      statut: 'ok';
+      latitude: number;
+      longitude: number;
+      precision: number;
+      /** Heure de réception sur le téléphone. */
+      recueLe: number;
+      /** Position fournie par une application de simulation ; absent si le téléphone ne le dit pas. */
+      simulee?: boolean;
+    };
 
 /**
  * Position en haute précision (expo-location), suivie en continu pendant l'étape 1 du relevé
@@ -33,7 +43,10 @@ export function usePositionPrecise() {
       }
       const simulee = positionSimulee();
       if (simulee) {
-        setEtat({ statut: 'ok', ...simulee, precision: 8 });
+        const emettre = () => setEtat({ statut: 'ok', ...simulee, precision: 8, recueLe: Date.now() });
+        emettre();
+        const minuterie = setInterval(emettre, 1000);
+        abonnement.current = { remove: () => clearInterval(minuterie) };
         return;
       }
       abonnement.current = await Location.watchPositionAsync(
@@ -44,6 +57,8 @@ export function usePositionPrecise() {
             latitude: lieu.coords.latitude,
             longitude: lieu.coords.longitude,
             precision: Math.round(lieu.coords.accuracy ?? 999),
+            recueLe: Date.now(),
+            simulee: lieu.mocked,
           }),
       );
     } catch (e) {
@@ -60,6 +75,18 @@ export function usePositionPrecise() {
       abonnement.current = null;
     };
   }, [demarrer]);
+
+  // Retour des réglages : si la position y a été autorisée, le suivi reprend sans nouvel appui.
+  const refusee = etat.statut === 'refusee';
+  useEffect(() => {
+    if (!refusee) return undefined;
+    const ecoute = AppState.addEventListener('change', async (e) => {
+      if (e !== 'active') return;
+      const { status } = await Location.getForegroundPermissionsAsync();
+      if (status === Location.PermissionStatus.GRANTED) void demarrer();
+    });
+    return () => ecoute.remove();
+  }, [refusee, demarrer]);
 
   return { etat, relancer: demarrer };
 }

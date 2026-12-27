@@ -33,6 +33,22 @@ export function resumeHoraires(plages: PlageHoraire[], h24 = false): string {
   return phrase.charAt(0).toLocaleUpperCase(localeActive()) + phrase.slice(1);
 }
 
+/**
+ * Horaires à proposer pour une fiche, ou null si la saisie ne change rien. L'éditeur ne montre
+ * qu'une plage par jour : un jour laissé tel quel garde toutes les siennes (pause de midi).
+ */
+export function horairesModifies(connus: PlageHoraire[], saisis: PlageHoraire[]): PlageHoraire[] | null {
+  let modifies = false;
+  const plages = ORDRE_JOURS.flatMap((jour) => {
+    const connue = connus.find((h) => h.jour === jour);
+    const saisie = saisis.find((h) => h.jour === jour);
+    if (connue?.ouverture === saisie?.ouverture && connue?.fermeture === saisie?.fermeture) return connus.filter((h) => h.jour === jour);
+    modifies = true;
+    return saisie ? [saisie] : [];
+  });
+  return modifies ? plages : null;
+}
+
 /** « 08:00 », « 8:00 » ou « 0800 » -> « 08:00 » ; null si l'heure est invalide. */
 export function normaliserHeure(saisie: string): string | null {
   const m = saisie.trim().match(/^(\d{1,2})[:h]?(\d{2})$/);

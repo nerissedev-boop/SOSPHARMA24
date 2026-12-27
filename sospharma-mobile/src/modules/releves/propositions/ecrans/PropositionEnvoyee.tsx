@@ -2,9 +2,10 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import type { Proposition } from '@/commun/api';
 import { heure, t } from '@/commun/lib';
 import { rayons, useTheme } from '@/commun/theme';
-import { useMargeBas, avecErrorBoundary, Bouton, Ecran, EnTete, HiHomeOutline, HiPharmacy, IconeChevronDroite, IconeCoche, Texte, useRevenirAccueil } from '@/commun/ui';
+import { useMargeBas, avecErrorBoundary, Bouton, Ecran, EnTete, HiHomeOutline, HiPharmacy, IconeChevronDroite, IconeCoche, Texte, useRetour, useRevenirAccueil } from '@/commun/ui';
 import { usePaysCourant } from '@/modules/territoire';
 
 import { useMesPropositions } from '../usePropositions';
@@ -24,14 +25,16 @@ function Point({ etat }: { etat: Etape['etat'] }) {
   return <View style={[styles.point, { backgroundColor: c.feuille }]}>{etat === 'en_cours' ? <View style={[styles.pointInterieur, { backgroundColor: c.vert }]} /> : null}</View>;
 }
 
-/** 29 Proposition envoyée : merci, suivi en trois étapes, accès à « Mes propositions ». */
+/** 29 Proposition envoyée (nouvelle pharmacie ou mise à jour) : merci, suivi en trois étapes, accès à « Mes propositions ». */
 function PropositionEnvoyee() {
   const margeBas = useMargeBas(20);
   const router = useRouter();
   const accueil = useRevenirAccueil();
+  const retour = useRetour();
   const { couleurs: c } = useTheme();
   const { fuseau } = usePaysCourant();
-  const { nom } = useLocalSearchParams<{ nom?: string }>();
+  const { nom, type } = useLocalSearchParams<{ nom?: string; type?: Proposition['type'] }>();
+  const miseAJour = type === 'mise_a_jour';
   const [envoyeeA] = useState(() => heure(new Date(), fuseau));
   const mes = useMesPropositions();
   const liste = mes.data ?? [];
@@ -40,8 +43,8 @@ function PropositionEnvoyee() {
 
   const etapes: Etape[] = [
     { titre: t('proposer.etapes.envoyee'), texte: t('proposer.etapes.envoyeeTexte', { heure: envoyeeA }), etat: 'fait' },
-    { titre: t('proposer.etapes.verification'), texte: t('proposer.etapes.verificationTexte'), etat: 'en_cours' },
-    { titre: t('proposer.etapes.enLigne'), texte: t('proposer.etapes.enLigneTexte'), etat: 'a_venir' },
+    { titre: t('proposer.etapes.verification'), texte: t(miseAJour ? 'proposer.miseAJour.verificationTexte' : 'proposer.etapes.verificationTexte'), etat: 'en_cours' },
+    { titre: t('proposer.etapes.enLigne'), texte: t(miseAJour ? 'proposer.miseAJour.enLigneTexte' : 'proposer.etapes.enLigneTexte'), etat: 'a_venir' },
   ];
 
   return (
@@ -58,7 +61,7 @@ function PropositionEnvoyee() {
             {t('proposer.merciTitre')}
           </Texte>
           <Texte variante="texte" couleur={c.texteSecondaire} aligne="center" style={styles.texte}>
-            {t('proposer.merciTexte', { nom: nom || t('proposer.titre') })}
+            {t(miseAJour ? 'proposer.miseAJour.merciTexte' : 'proposer.merciTexte', { nom: nom || t('proposer.titre') })}
           </Texte>
         </View>
 
@@ -103,7 +106,12 @@ function PropositionEnvoyee() {
       </ScrollView>
       <View style={[styles.pied, { paddingBottom: margeBas }]}>
         <Bouton libelle={t('proposer.retourAccueil')} icone={<HiHomeOutline size={20} color={c.blanc} />} hauteur={54} typo="boutonGrand" onPress={accueil} testID="bouton-retour-accueil" />
-        <Bouton libelle={t('proposer.autre')} icone="ajouter" variante="secondaire" onPress={() => router.replace('/proposer')} testID="bouton-autre-proposition" />
+        {/* Une mise à jour part de la fiche, restée juste derrière cet écran. */}
+        {miseAJour ? (
+          <Bouton libelle={t('proposer.miseAJour.retourFiche')} icone="voir" variante="secondaire" onPress={retour} testID="bouton-retour-fiche" />
+        ) : (
+          <Bouton libelle={t('proposer.autre')} icone="ajouter" variante="secondaire" onPress={() => router.replace('/proposer')} testID="bouton-autre-proposition" />
+        )}
       </View>
     </Ecran>
   );

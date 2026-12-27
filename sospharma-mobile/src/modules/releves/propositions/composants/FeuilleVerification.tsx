@@ -13,7 +13,6 @@ type Props = {
   /** Récapitulatif de la proposition. */
   facade: PhotoLocale | null;
   nom: string;
-  telephone: string | null;
   lieu: string;
   /** null : recherche en cours. */
   verification: { proches: PharmacieResume[]; verifiee: boolean } | null;
@@ -31,7 +30,6 @@ export function FeuilleVerification({
   visible,
   facade,
   nom,
-  telephone,
   lieu,
   verification,
   envoiEnCours,
@@ -80,11 +78,6 @@ export function FeuilleVerification({
                   <Texte variante="nom" numberOfLines={2}>
                     {nom}
                   </Texte>
-                  {telephone ? (
-                    <Texte variante="libelle" couleur={c.texteSecondaire}>
-                      {telephone}
-                    </Texte>
-                  ) : null}
                   <View style={styles.lieu}>
                     <IconeLieu size={13} color={c.vertTexte} strokeWidth={2.4} />
                     <Texte variante="libelleMoyen" couleur={c.vertTexte} numberOfLines={1} style={styles.flex}>

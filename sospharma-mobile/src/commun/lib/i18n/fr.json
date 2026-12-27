@@ -209,6 +209,7 @@
     "autresAssurances_other": "+ {{count}} autres",
     "servicesListe": "Services : {{services}}.",
     "mettreAJour": "Mettre à jour cette fiche (agent)",
+    "mettreAJourUsager": "Mettre à jour cette fiche",
     "ferme": "Fermée",
     "whatsapp": "Écrire sur WhatsApp",
     "aPied": "{{minutes}} min à pied",
@@ -681,20 +682,24 @@
     "facade": "Façade",
     "nom": "Nom de la pharmacie",
     "nomPlaceholder": "Tel qu’écrit sur l’enseigne",
-    "telephone": "Téléphone",
     "facultatif": "(facultatif)",
-    "telephonePlaceholder": "Numéro affiché sur l’enseigne",
     "note": "Sans compte. Rien n’est publié avant la vérification de l’équipe. Les gardes restent fixées par les tours officiels.",
     "envoyer": "Envoyer la proposition",
-    "surPlace": "Vous devez être devant la pharmacie pour l’envoyer.",
+    "surPlace": "Prenez la photo devant la pharmacie : sa position part avec l’envoi.",
     "manque": "Il manque : {{elements}}.",
-    "manquePosition": "une position précise",
+    "manquePosition": "la position de la photo",
     "manquePhoto": "la photo de la façade",
     "manqueNom": "le nom",
-    "positionRefusee": "La position est nécessaire pour proposer une pharmacie. Autorisez-la dans les réglages du téléphone.",
+    "positionRefusee": "La position est nécessaire : elle montre que la photo a été prise sur place. Autorisez-la dans les réglages du téléphone.",
     "ouvrirReglages": "Ouvrir les réglages",
     "cameraRefusee": "L’appareil photo est nécessaire pour la façade. Autorisez-le dans les réglages du téléphone.",
     "photoImpossible": "La photo n’a pas pu être prise. Réessayez.",
+    "photoPositionRecherche": "Restez devant la pharmacie : nous cherchons la position de la photo.",
+    "photoPositionOk": "Position prise avec la photo (± {{precision}} m)",
+    "photoSansPosition": "Position introuvable au moment de la photo. Reprenez la photo devant la pharmacie, à l’extérieur.",
+    "renvoyer": "Gardez cet écran ouvert et réessayez.",
+    "dejaEnvoyee": "Déjà en vérification",
+    "voirPropositions": "Voir mes propositions",
     "merciTitre": "Merci, c’est envoyé",
     "merciTexte": "Notre équipe vérifie {{nom}}, en général sous 48 h. Vous recevrez une notification dès qu’elle sera visible dans l’application.",
     "suivi": "Suivi de la proposition",
@@ -711,7 +716,11 @@
     "retourAccueil": "Retour à l’accueil",
     "autre": "Proposer une autre pharmacie",
     "listeTitre": "Mes propositions",
-    "listeVide": "Vous n’avez encore proposé aucune pharmacie.",
+    "listeVide": "Vous n’avez encore rien proposé.",
+    "types": {
+      "creation": "Nouvelle pharmacie",
+      "mise_a_jour": "Mise à jour"
+    },
     "statuts": {
       "en_verification": "En vérification",
       "en_ligne": "En ligne",
@@ -734,6 +743,21 @@
       "envoyer": "Envoyer la proposition",
       "distance": "{{metres}} m",
       "fermer": "Fermer la vérification"
+    },
+    "miseAJour": {
+      "titre": "Mettre à jour",
+      "intro": "Photographiez la façade sur place, puis corrigez ce qui a changé. Notre équipe vérifie avant de publier.",
+      "adresse": "Adresse ou repère",
+      "horaires": "Horaires",
+      "horairesInconnus": "Pas encore connus. Recopiez ceux de la porte.",
+      "horairesProposes": "Votre correction : {{horaires}}",
+      "horairesVides": "Cochez au moins un jour d’ouverture.",
+      "note": "Sans compte. Un numéro de téléphone est faux ? Passez par « Signaler une erreur » sur la fiche.",
+      "envoyer": "Envoyer la mise à jour",
+      "merciTexte": "Notre équipe vérifie votre mise à jour de {{nom}}, en général sous 48 h. Vous recevrez une notification dès qu’elle sera traitée.",
+      "verificationTexte": "Position, photo et informations contrôlées",
+      "enLigneTexte": "La fiche est corrigée pour tous",
+      "retourFiche": "Retour à la fiche"
     }
   },
   "urgences": {
@@ -762,7 +786,7 @@
   },
   "confidentialite": {
     "titre": "Confidentialité",
-    "misAJour": "Mis à jour le 19 décembre 2026.",
+    "misAJour": "Mis à jour le 26 décembre 2026.",
     "intro": "SOS Pharma 24 fonctionne sans compte, n’affiche aucune publicité et ne vend aucune donnée.",
     "ecrire": "Écrire à {{adresse}}",
     "pageWeb": "Lire cette page sur le web",
@@ -773,7 +797,7 @@
       },
       "position": {
         "titre": "Votre position",
-        "texte": "Elle sert à trouver les pharmacies proches et à calculer les distances.\n\nL’app l’envoie à chaque recherche. Notre serveur ne l’enregistre pas, mais les journaux techniques de l’hébergeur peuvent la garder peu de temps.\n\nSans autorisation de localisation, choisissez votre commune : l’app reste utilisable."
+        "texte": "Elle sert à trouver les pharmacies proches et à calculer les distances.\n\nL’app l’envoie à chaque recherche. Notre serveur ne l’enregistre pas, mais les journaux techniques de l’hébergeur peuvent la garder peu de temps.\n\nSeule exception : si vous proposez une pharmacie ou mettez à jour une fiche, la position de la photo est enregistrée avec votre envoi.\n\nSans autorisation de localisation, choisissez votre commune : l’app reste utilisable."
       },
       "appareil": {
         "titre": "Ce qui est lié à votre téléphone",
@@ -781,7 +805,7 @@
       },
       "envois": {
         "titre": "Ce que vous nous envoyez",
-        "texte": "Un signalement ou un message au support nous parvient avec le texte saisi, la capture d’écran jointe et le contact laissé, le cas échéant. Nous les effaçons 12 mois après leur envoi.\n\nUne pharmacie proposée (nom, position, photo de la façade) sert à compléter la liste. La photo est publiée sans ses métadonnées."
+        "texte": "Un signalement ou un message au support nous parvient avec le texte saisi, la capture d’écran jointe et le contact laissé, le cas échéant. Nous les effaçons 12 mois après leur envoi.\n\nUne pharmacie proposée ou une fiche mise à jour nous parvient avec la photo de la façade, les informations saisies, la position du téléphone et l’heure au moment de la photo. Notre équipe s’en sert pour vérifier, puis pour compléter la liste. La photo est publiée sans ses métadonnées."
       },
       "services": {
         "titre": "Les services qui nous aident",

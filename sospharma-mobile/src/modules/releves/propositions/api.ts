@@ -1,4 +1,4 @@
-import { appeler, joindreFichier, type ApiResult, type NouvelleProposition, type PharmacieResume, type Proposition } from '@/commun/api';
+import { appeler, joindreFichier, type ApiResult, type MiseAJourProposee, type NouvelleProposition, type PharmacieResume, type Proposition } from '@/commun/api';
 import type { Coordonnees } from '@/commun/lib';
 
 import type { PhotoLocale } from '../types';
@@ -12,8 +12,8 @@ export const clesPropositions = {
   mes: ['propositions'] as const,
 };
 
-/** Crée la proposition. Un renvoi avec le même identifiant renvoie la même (200, meta.deja_recu). */
-export function creerProposition(corps: NouvelleProposition): Promise<ApiResult<Proposition>> {
+/** Nouvelle pharmacie ou mise à jour d'une fiche. Un renvoi avec le même identifiant renvoie la même (200, meta.deja_recu). */
+export function creerProposition(corps: NouvelleProposition | MiseAJourProposee): Promise<ApiResult<Proposition>> {
   return appeler<Proposition>('/propositions', { methode: 'POST', corps });
 }
 

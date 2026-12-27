@@ -17,7 +17,6 @@ function afficher(verification: { proches: PharmacieResume[]; verifiee: boolean 
       visible
       facade={null}
       nom="Pharmacie Bel Air"
-      telephone="+2250100000000"
       lieu="Cocody, Abidjan, ± 12 m"
       verification={verification}
       envoiEnCours={false}

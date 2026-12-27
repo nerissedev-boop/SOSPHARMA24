@@ -53,6 +53,39 @@ describe('Propositions (adaptateur de démonstration, mêmes règles que l\'API)
   });
 });
 
+describe('Mise à jour d’une fiche par un usager (démo)', () => {
+  const position = { latitude: 5.36, longitude: -3.98, gps_latitude: 5.36, gps_longitude: -3.98, precision_m: 12, releve_le: '2026-12-26T09:58:00Z' };
+  const envoyer = (surcharges: Record<string, unknown> = {}) =>
+    appeler<Proposition>('/propositions', { methode: 'POST', corps: { ...position, identifiant: 'maj-000000001', pharmacie: 'ph_0142', ...surcharges } });
+
+  beforeAll(() => definirTransport(transportDemo));
+  beforeEach(() => {
+    reinitialiserDemoAgent();
+    definirJetonAppareil('dev_demo_test');
+  });
+
+  it('porte le nom de la fiche et le type, sans rien d’interne', async () => {
+    const r = await envoyer();
+    expect(r.success && r.data).toMatchObject({ type: 'mise_a_jour', nom: 'Pharmacie de la Paix', pharmacie_id: null });
+    expect(r.success && r.data).not.toHaveProperty('cible');
+  });
+
+  it('refuse le nom, le téléphone et des horaires vides', async () => {
+    const r = await envoyer({ nom: 'Autre', telephone: '+2250000000123', horaires: [] });
+    expect(!r.success && Object.keys(r.error.details ?? {})).toEqual(['nom', 'telephone', 'horaires']);
+  });
+
+  it('une seule en vérification par fiche, une fois la façade reçue ; le même envoi reste accepté', async () => {
+    const premiere = await envoyer();
+    if (!premiere.success) throw new Error(premiere.error.message);
+    await appeler(`/propositions/${premiere.data.id}/photo`, { methode: 'POST', corps: new FormData() });
+    const renvoi = await envoyer();
+    expect(renvoi.success && renvoi.data.photo_facade_recue).toBe(true);
+    const autre = await envoyer({ identifiant: 'maj-000000002' });
+    expect(!autre.success && autre.error.code).toBe('CONFLICT');
+  });
+});
+
 describe('Vérification avant envoi (démo)', () => {
   beforeAll(() => definirTransport(transportDemo));
 

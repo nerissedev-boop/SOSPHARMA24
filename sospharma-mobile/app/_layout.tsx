@@ -80,6 +80,7 @@ function Navigation() {
         options={{ presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } }}
       />
       <Stack.Screen name="pharmacie/[id]/signaler" />
+      <Stack.Screen name="pharmacie/[id]/mettre-a-jour" options={{ gestureEnabled: false }} />
       <Stack.Screen name="zone/index" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="zone/communes" />
       <Stack.Screen name="zone/pays" />

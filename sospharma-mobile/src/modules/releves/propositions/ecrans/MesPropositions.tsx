@@ -51,8 +51,8 @@ function MesPropositions() {
                 <Texte variante="nom" numberOfLines={1}>
                   {p.nom}
                 </Texte>
-                <Texte variante="libelle" couleur={c.texteSecondaire} numberOfLines={1}>
-                  {[p.ville?.nom, dateCourte(p.envoyee_le, fuseau)].filter(Boolean).join(', ')}
+                <Texte variante="libelle" couleur={c.texteSecondaire} numberOfLines={2}>
+                  {[t(`proposer.types.${p.type ?? 'creation'}`), p.ville?.nom, dateCourte(p.envoyee_le, fuseau)].filter(Boolean).join(', ')}
                 </Texte>
                 {p.motif_refus ? (
                   <Texte variante="libelle" couleur={c.texteSecondaire}>

@@ -209,6 +209,7 @@
     "autresAssurances_other": "+ {{count}} others",
     "servicesListe": "Services: {{services}}.",
     "mettreAJour": "Update this listing (agent)",
+    "mettreAJourUsager": "Update this listing",
     "ferme": "Closed",
     "whatsapp": "Message on WhatsApp",
     "aPied": "{{minutes}} min on foot",
@@ -681,20 +682,24 @@
     "facade": "Storefront",
     "nom": "Pharmacy name",
     "nomPlaceholder": "As written on the sign",
-    "telephone": "Phone",
     "facultatif": "(optional)",
-    "telephonePlaceholder": "Number shown on the sign",
     "note": "No account needed. Nothing is published before the team checks it. On-duty rotas are still set by the official rotas.",
     "envoyer": "Send the suggestion",
-    "surPlace": "You must be in front of the pharmacy to send it.",
+    "surPlace": "Take the photo in front of the pharmacy: its location is sent with it.",
     "manque": "Missing: {{elements}}.",
-    "manquePosition": "an accurate location",
+    "manquePosition": "the photo's location",
     "manquePhoto": "the storefront photo",
     "manqueNom": "the name",
-    "positionRefusee": "Location is required to suggest a pharmacy. Allow it in the phone settings.",
+    "positionRefusee": "Location is required: it shows that the photo was taken on site. Allow it in the phone settings.",
     "ouvrirReglages": "Open settings",
     "cameraRefusee": "The camera is required for the storefront. Allow it in the phone settings.",
     "photoImpossible": "The photo could not be taken. Try again.",
+    "photoPositionRecherche": "Stay in front of the pharmacy: we are finding the photo's location.",
+    "photoPositionOk": "Location taken with the photo (± {{precision}} m)",
+    "photoSansPosition": "No location found when the photo was taken. Retake it in front of the pharmacy, outdoors.",
+    "renvoyer": "Keep this screen open and try again.",
+    "dejaEnvoyee": "Already under review",
+    "voirPropositions": "See my suggestions",
     "merciTitre": "Thank you, it's sent",
     "merciTexte": "Our team is checking {{nom}}, usually within 48 hours. You will get a notification as soon as it is visible in the app.",
     "suivi": "Suggestion tracking",
@@ -711,7 +716,11 @@
     "retourAccueil": "Back to home",
     "autre": "Suggest another pharmacy",
     "listeTitre": "My suggestions",
-    "listeVide": "You have not suggested any pharmacy yet.",
+    "listeVide": "You have not suggested anything yet.",
+    "types": {
+      "creation": "New pharmacy",
+      "mise_a_jour": "Update"
+    },
     "statuts": {
       "en_verification": "Under review",
       "en_ligne": "Online",
@@ -734,6 +743,21 @@
       "envoyer": "Send the suggestion",
       "distance": "{{metres}} m",
       "fermer": "Close the check"
+    },
+    "miseAJour": {
+      "titre": "Update",
+      "intro": "Photograph the storefront on site, then correct what has changed. Our team checks before publishing.",
+      "adresse": "Address or landmark",
+      "horaires": "Opening hours",
+      "horairesInconnus": "Not known yet. Copy the ones on the door.",
+      "horairesProposes": "Your correction: {{horaires}}",
+      "horairesVides": "Tick at least one opening day.",
+      "note": "No account needed. Is a phone number wrong? Use “Report an error” on the listing.",
+      "envoyer": "Send the update",
+      "merciTexte": "Our team is checking your update of {{nom}}, usually within 48 hours. You will get a notification as soon as it is processed.",
+      "verificationTexte": "Location, photo and information checked",
+      "enLigneTexte": "The listing is corrected for everyone",
+      "retourFiche": "Back to the listing"
     }
   },
   "urgences": {
@@ -767,7 +791,7 @@
   },
   "confidentialite": {
     "titre": "Privacy",
-    "misAJour": "Updated on 19 December 2026.",
+    "misAJour": "Updated on 26 December 2026.",
     "intro": "SOS Pharma 24 works without an account, shows no ads and sells no data.",
     "ecrire": "Write to {{adresse}}",
     "pageWeb": "Read this page on the web",
@@ -778,7 +802,7 @@
       },
       "position": {
         "titre": "Your location",
-        "texte": "It is used to find nearby pharmacies and work out distances.\n\nThe app sends it with each search. Our server does not store it, but the host’s technical logs may keep it for a short time.\n\nWithout location permission, choose your commune: the app still works."
+        "texte": "It is used to find nearby pharmacies and work out distances.\n\nThe app sends it with each search. Our server does not store it, but the host’s technical logs may keep it for a short time.\n\nThe one exception: if you suggest a pharmacy or update a listing, the photo’s location is stored with what you send.\n\nWithout location permission, choose your commune: the app still works."
       },
       "appareil": {
         "titre": "What is linked to your phone",
@@ -786,7 +810,7 @@
       },
       "envois": {
         "titre": "What you send us",
-        "texte": "A report or a message to support reaches us with the text you typed, any attached screenshot and any contact you left. We delete them 12 months after they were sent.\n\nA suggested pharmacy (name, location, photo of the front) is used to complete the list. The photo is published without its metadata."
+        "texte": "A report or a message to support reaches us with the text you typed, any attached screenshot and any contact you left. We delete them 12 months after they were sent.\n\nA suggested pharmacy or an updated listing reaches us with the photo of the front, the details you entered, and the phone’s location and the time when the photo was taken. Our team uses them to check it, then to complete the list. The photo is published without its metadata."
       },
       "services": {
         "titre": "Services that help us",

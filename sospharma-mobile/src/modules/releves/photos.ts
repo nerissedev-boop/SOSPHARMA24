@@ -9,7 +9,8 @@ import type { PhotoLocale } from './types';
 export const COTE_MAX_PX = 1600;
 const COMPRESSION = 0.7;
 
-export type ResultatPhoto = { statut: 'ok'; photo: PhotoLocale } | { statut: 'annulee' } | { statut: 'refusee' };
+/** `priseLe` : retour de l'appareil photo, avant la réduction (plusieurs secondes sur un petit téléphone). */
+export type ResultatPhoto = { statut: 'ok'; photo: PhotoLocale; priseLe: number } | { statut: 'annulee' } | { statut: 'refusee' };
 
 /**
  * Réduit et recompresse une photo en JPEG. Le nouveau fichier ne garde aucune donnée EXIF
@@ -36,7 +37,8 @@ export async function prendrePhoto(): Promise<ResultatPhoto> {
   // L'appareil photo est une autre application : au retour, l'étape du relevé est reprise.
   marquerSortieVersAutreApp();
   const resultat = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1, exif: false, allowsEditing: false });
+  const priseLe = Date.now();
   const image = resultat.canceled ? undefined : resultat.assets[0];
   if (!image) return { statut: 'annulee' };
-  return { statut: 'ok', photo: await reduirePhoto(image.uri, image.width, image.height) };
+  return { statut: 'ok', photo: await reduirePhoto(image.uri, image.width, image.height), priseLe };
 }

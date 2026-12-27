@@ -287,21 +287,37 @@ export type Releve = {
   photos: { type: TypePhotoReleve }[];
 };
 
-/** Corps de POST /propositions (usager sans compte) : `identifiant` est généré par le téléphone (idempotence). */
-export type NouvelleProposition = {
+/** Commun aux deux corps de POST /propositions (usager sans compte) : `identifiant` est généré par le téléphone (idempotence). */
+type PriseDeVue = {
   identifiant: string;
-  /** Repère, éventuellement ajusté à la main. */
+  /** Repère, éventuellement ajusté à la main ; en mise à jour, la position du téléphone. */
   latitude: number;
   longitude: number;
-  /** Position du téléphone : 100 m au plus du repère, sinon 422. */
+  /** Position du téléphone au moment de la photo de façade : 100 m au plus du repère, sinon 422. */
   gps_latitude: number;
   gps_longitude: number;
   precision_m: number;
+  /** Heure de la photo. */
   releve_le: string;
+  /** Position donnée par une application de simulation. Informatif : ne bloque jamais. */
+  position_simulee?: boolean;
+};
+
+/** Pharmacie absente de l'app. */
+export type NouvelleProposition = PriseDeVue & {
   nom: string;
-  telephone: string | null;
+  /** Plus demandé par l’app ; l’API l’accepte encore des anciennes versions. */
+  telephone?: string | null;
   /** Pharmacies connues à 100 m, montrées avant l'envoi et écartées par l'usager (« Non, c'est une autre »). */
   doublons_ecartes?: string[];
+};
+
+/** Mise à jour d'une fiche par un usager : un champ absent n'est pas proposé (la façade seule suffit). */
+export type MiseAJourProposee = PriseDeVue & {
+  pharmacie: string;
+  adresse?: string;
+  /** Jamais vide : l'API le refuse. */
+  horaires?: PlageHoraire[];
 };
 
 export type StatutProposition = 'en_verification' | 'en_ligne' | 'refusee';
@@ -310,7 +326,10 @@ export type StatutProposition = 'en_verification' | 'en_ligne' | 'refusee';
 export type Proposition = {
   id: string;
   identifiant: string;
+  /** Absent avant le déploiement de l'API du 26 déc. 2026 : tout est alors une création. */
+  type?: 'creation' | 'mise_a_jour';
   statut: StatutProposition;
+  /** Nom de la fiche pour une mise à jour. */
   nom: string;
   ville: { id: string; nom: string } | null;
   photo_facade_recue: boolean;

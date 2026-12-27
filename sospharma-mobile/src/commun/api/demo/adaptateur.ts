@@ -15,6 +15,7 @@ import type {
   Compte,
   Meta,
   CorpsReleveApi,
+  MiseAJourProposee,
   NouvelleProposition,
   Pharmacie,
   PharmacieProche,
@@ -406,6 +407,9 @@ function sansContenu(): Reponse {
 
 const CLE_PROPOSITIONS = 'demo.propositions';
 const PROPOSITIONS_PAR_JOUR = 3;
+/** `cible` : fiche visée par une mise à jour (jamais renvoyée). */
+type PropositionStockee = Proposition & { cible?: string };
+type CorpsProposition = Partial<NouvelleProposition & MiseAJourProposee>;
 
 /** Deux propositions déjà en ligne (maquette 29 : « Mes propositions (3), 2 en ligne, 1 en vérification »). */
 function propositionsInitiales(maintenant: Date): Proposition[] {
@@ -413,6 +417,7 @@ function propositionsInitiales(maintenant: Date): Proposition[] {
   const base = (id: string, nom: string, jours: number, pharmacie: string): Proposition => ({
     id,
     identifiant: id,
+    type: 'creation',
     statut: 'en_ligne',
     nom,
     ville: { id: 'abj', nom: 'Abidjan' },
@@ -425,12 +430,12 @@ function propositionsInitiales(maintenant: Date): Proposition[] {
   return [base('rl_demo_p1', 'Pharmacie des Deux-Plateaux', 9, PHARMACIES[4]?.id ?? 'ph_0101'), base('rl_demo_p2', 'Grande Pharmacie', 21, PHARMACIES[1]?.id ?? 'ph_0101')];
 }
 
-function propositions(): Proposition[] {
+function propositions(): PropositionStockee[] {
   const brut = stockage().getString(CLE_PROPOSITIONS);
   if (brut) {
     try {
       const liste = JSON.parse(brut) as unknown;
-      if (Array.isArray(liste)) return liste as Proposition[];
+      if (Array.isArray(liste)) return liste as PropositionStockee[];
     } catch {
       // données illisibles : on repart des propositions fictives
     }
@@ -438,14 +443,33 @@ function propositions(): Proposition[] {
   return propositionsInitiales(horloge());
 }
 
-function enregistrerPropositions(liste: Proposition[]): void {
+function enregistrerPropositions(liste: PropositionStockee[]): void {
   stockage().set(CLE_PROPOSITIONS, JSON.stringify(liste));
 }
 
-function validerProposition(c: Partial<NouvelleProposition>): Record<string, string[]> | null {
+function versProposition({ cible: _cible, ...reste }: PropositionStockee): Proposition {
+  return reste;
+}
+
+/** Écart admis entre la photo et la fiche ; sans position sur la fiche, la photo doit venir de la même ville (Abidjan). */
+function photoTropLoin(cible: PharmacieDemo, ici: { latitude: number; longitude: number }): string | null {
+  const fiche = versResume(cible, ici);
+  if (fiche.distance_m === null) return fiche.ville === 'Abidjan' ? null : `Cette pharmacie est à ${fiche.ville}. Prenez la photo devant elle.`;
+  if (fiche.distance_m <= (fiche.position_confirmee ? 200 : 2000)) return null;
+  return `Votre photo a été prise à ${fiche.distance_m} m de cette pharmacie. Reprenez-la devant la façade.`;
+}
+
+function validerProposition(c: CorpsProposition): Record<string, string[]> | null {
   const details: Record<string, string[]> = {};
   if (typeof c.identifiant !== 'string' || c.identifiant.length < 8) details.identifiant = ['Identifiant manquant.'];
-  if (typeof c.nom !== 'string' || c.nom.trim().length < 2) details.nom = ['Le nom est obligatoire.'];
+  if (c.pharmacie === undefined) {
+    if (typeof c.nom !== 'string' || c.nom.trim().length < 2) details.nom = ['Le nom est obligatoire.'];
+    for (const champ of ['adresse', 'horaires'] as const) if (c[champ] !== undefined) details[champ] = ['Ce champ est réservé à la mise à jour d’une fiche.'];
+  } else {
+    for (const champ of ['nom', 'telephone', 'doublons_ecartes'] as const) if (c[champ] !== undefined) details[champ] = ['Ce champ ne se change pas dans une mise à jour.'];
+    if (c.adresse !== undefined && c.adresse.trim().length < 2) details.adresse = ['L’adresse doit contenir au moins 2 caractères.'];
+    if (c.horaires?.length === 0) details.horaires = ['Indiquez au moins un jour d’ouverture.'];
+  }
   if (typeof c.precision_m !== 'number' || c.precision_m > 30) {
     details.precision_m = ['Position trop imprécise (plus de 30 m) : attendez quelques secondes à l’extérieur.'];
   }
@@ -457,6 +481,11 @@ function validerProposition(c: Partial<NouvelleProposition>): Record<string, str
     details.latitude = ['Position manquante.'];
   } else if (distanceMetres({ latitude: latitude as number, longitude: longitude as number }, { latitude: gps_latitude as number, longitude: gps_longitude as number }) > 100) {
     details.latitude = ['Le repère est à plus de 100 m de votre position : envoyez la proposition depuis la pharmacie.'];
+  } else if (c.pharmacie !== undefined) {
+    const cible = TOUTES.find((p) => p.id === c.pharmacie);
+    const refus = cible ? photoTropLoin(cible, { latitude: latitude as number, longitude: longitude as number }) : null;
+    if (!cible) details.pharmacie = ['Cette pharmacie n’est plus dans l’application.'];
+    else if (refus) details.latitude = [refus];
   }
   return Object.keys(details).length > 0 ? details : null;
 }
@@ -794,21 +823,27 @@ function router(r: Requete): Reponse {
     if (!r.entetes['x-device-token']) return erreur(401, 'UNAUTHENTICATED', 'Appareil non reconnu.');
   }
   if (methode === 'POST' && chemin === '/propositions') {
-    const c = (corps ?? {}) as Partial<NouvelleProposition>;
+    const c = (corps ?? {}) as CorpsProposition;
     const details = validerProposition(c);
     if (details) return erreur(422, 'VALIDATION_FAILED', 'Certaines informations sont invalides.', details);
     const liste = propositions();
     const existante = liste.find((x) => x.identifiant === c.identifiant);
-    if (existante) return ok(existante, 200, { deja_recu: true });
+    if (existante) return ok(versProposition(existante), 200, { deja_recu: true });
+    if (c.pharmacie && liste.some((x) => x.cible === c.pharmacie && x.photo_facade_recue && x.statut === 'en_verification')) {
+      return erreur(409, 'CONFLICT', 'Votre mise à jour de cette fiche est déjà en vérification.');
+    }
     const aujourdhui = isoUtc(horloge()).slice(0, 10);
     if (liste.filter((x) => x.envoyee_le.startsWith(aujourdhui)).length >= PROPOSITIONS_PAR_JOUR) {
       return erreur(429, 'TOO_MANY_REQUESTS', `Vous avez atteint la limite de ${PROPOSITIONS_PAR_JOUR} propositions par jour. Merci pour votre aide, réessayez demain.`);
     }
-    const nouvelle: Proposition = {
+    const cible = TOUTES.find((p) => p.id === c.pharmacie);
+    const nouvelle: PropositionStockee = {
       id: `rl_demo_${Math.random().toString(36).slice(2, 10)}`,
       identifiant: c.identifiant as string,
+      type: cible ? 'mise_a_jour' : 'creation',
+      cible: cible?.id,
       statut: 'en_verification',
-      nom: (c.nom as string).trim(),
+      nom: cible?.nom ?? (c.nom as string).trim(),
       ville: { id: 'abj', nom: 'Abidjan' },
       photo_facade_recue: false,
       pharmacie_id: null,
@@ -817,19 +852,20 @@ function router(r: Requete): Reponse {
       traitee_le: null,
     };
     enregistrerPropositions([nouvelle, ...liste]);
-    return ok(nouvelle, 201);
+    return ok(versProposition(nouvelle), 201);
   }
   if (methode === 'POST' && (m = chemin.match(/^\/propositions\/([\w-]+)\/photo$/))) {
     const liste = propositions();
     const cible = liste.find((x) => x.id === m?.[1]);
     if (!cible) return erreur(404, 'NOT_FOUND', 'Cette proposition est introuvable.');
+    if (cible.photo_facade_recue) return erreur(409, 'CONFLICT', 'La photo de cette proposition a déjà été reçue.');
     cible.photo_facade_recue = true;
     enregistrerPropositions(liste);
     return ok({ type: 'facade' }, 201);
   }
   if (methode === 'GET' && chemin === '/propositions') {
     const liste = [...propositions()].sort((a, b) => b.envoyee_le.localeCompare(a.envoyee_le));
-    return ok(liste, 200, { next_cursor: null, prev_cursor: null });
+    return ok(liste.map(versProposition), 200, { next_cursor: null, prev_cursor: null });
   }
 
   // ---------------- Appareils, notifications, favoris ----------------

@@ -92,7 +92,7 @@ const HAUTEUR_VOILE = 120;
 /** Le cœur « bat » une fois quand la pharmacie entre dans les favoris. */
 const ECHELLE_COEUR = 1.25;
 const RESSORT_COEUR = { damping: 12, stiffness: 320, mass: 0.8 };
-/** Zone tactile autour du lien « Signaler une erreur ». */
+/** Zone tactile autour des liens « Signaler une erreur » et « Mettre à jour cette fiche ». */
 const MARGE_LIEN = 8;
 
 /** Dégradé sombre en haut d'une vraie photo : la barre d'état (texte blanc) reste lisible. */
@@ -188,7 +188,7 @@ function ActionLigne({ libelle, icone, onPress, accessibilityLabel, testID }: Pr
  * 06 Détail pharmacie (refonte v2, 14 nov.) : photo de façade de 224 (voilée la nuit), ou bande de
  * 144 avec la devanture dessinée ; grande carte qui la chevauche (état, nom, distance, Appeler et
  * Y aller), carte d'infos à plat (horaires dépliables, repère et « Envoyer au chauffeur », téléphone
- * et WhatsApp, assurances), puis « Infos vérifiées » et « Signaler ».
+ * et WhatsApp, assurances), puis « Infos vérifiées », « Signaler » et « Mettre à jour ».
  */
 function Fiche() {
   const margeBas = useMargeBas(24);
@@ -518,6 +518,20 @@ function Fiche() {
                 {t('fiche.signaler')}
               </Texte>
             </Pressable>
+            {/* L'agent passe par son relevé, juste en dessous. */}
+            {agent ? null : (
+              <Pressable
+                onPress={() => router.push({ pathname: '/pharmacie/[id]/mettre-a-jour', params: { id: fiche.id } })}
+                accessibilityRole="link"
+                hitSlop={MARGE_LIEN}
+                style={({ pressed }) => [styles.lien, pressed && styles.appuye]}
+                testID="lien-mettre-a-jour"
+              >
+                <Texte variante="petitFort" couleur={c.vertTexte}>
+                  {t('fiche.mettreAJourUsager')}
+                </Texte>
+              </Pressable>
+            )}
           </Animated.View>
 
           {agent ? (
