@@ -791,7 +791,7 @@
   },
   "confidentialite": {
     "titre": "Privacy",
-    "misAJour": "Updated on 26 December 2026.",
+    "misAJour": "Updated on 27 December 2026.",
     "intro": "SOS Pharma 24 works without an account, shows no ads and sells no data.",
     "ecrire": "Write to {{adresse}}",
     "pageWeb": "Read this page on the web",
@@ -810,7 +810,7 @@
       },
       "envois": {
         "titre": "What you send us",
-        "texte": "A report or a message to support reaches us with the text you typed, any attached screenshot and any contact you left. We delete them 12 months after they were sent.\n\nA suggested pharmacy or an updated listing reaches us with the photo of the front, the details you entered, and the phone’s location and the time when the photo was taken. Our team uses them to check it, then to complete the list. The photo is published without its metadata."
+        "texte": "A report or a message to support reaches us with the text you typed, any attached screenshot and any contact you left. We delete them 12 months after they were sent.\n\nA suggested pharmacy or an updated listing reaches us with the photo of the front, the details you entered, and the phone’s location and the time when the photo was taken. Our team uses them to check it, then to complete the list. The photo is published without its metadata.\n\nWe delete the original photo and the location 12 months after our decision. The published photo stays on the pharmacy’s listing."
       },
       "services": {
         "titre": "Services that help us",

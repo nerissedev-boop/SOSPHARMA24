@@ -108,8 +108,11 @@ export interface Releve {
   origine: 'agent' | 'public';
   commentaire: string | null;
   ville: Reference | null;
-  position: { lat: number; lng: number };
-  precision_m: number;
+  /** Vide une fois les données de l'usager effacées. */
+  position: { lat: number; lng: number } | null;
+  precision_m: number | null;
+  /** Envoi d'usager : photo d'origine et position effacées, 12 mois après la décision. */
+  donnees_effacees_le?: string | null;
   champs: ChampsReleve;
   /** Nom de la fiche visée. Ce champ et les suivants manquent sur une API pas encore à jour. */
   pharmacie_nom?: string | null;

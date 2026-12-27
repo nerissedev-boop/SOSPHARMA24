@@ -23,6 +23,7 @@ describe('Écran Confidentialité', () => {
     for (const section of Object.values(fr.confidentialite.sections)) expect(screen.getByText(section.titre)).toBeTruthy();
     expect(screen.getByText(/édité par MBALI-SAH Aube Nérisse, ingénieur logiciel, à Koumassi/)).toBeTruthy();
     expect(screen.getByText(/effaçons 12 mois après leur envoi/)).toBeTruthy();
+    expect(screen.getByText(/effaçons la photo d’origine et la position 12 mois après notre décision/)).toBeTruthy();
     expect(screen.getByText(fr.confidentialite.misAJour)).toBeTruthy();
   });
 

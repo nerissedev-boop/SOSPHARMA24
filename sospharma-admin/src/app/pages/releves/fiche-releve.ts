@@ -192,7 +192,14 @@ function numeroInternational(saisi: string): string {
               </figcaption>
             </figure>
           } @empty {
-            <p class="text-sm text-texte-2">Aucune photo reçue.</p>
+            <p class="text-sm text-texte-2">
+              @if (r.donnees_effacees_le) {
+                Photo d’origine et position effacées le
+                {{ r.donnees_effacees_le | date: 'd MMM y' }}, 12 mois après la décision.
+              } @else {
+                Aucune photo reçue.
+              }
+            </p>
           }
         </div>
       </section>
@@ -240,7 +247,7 @@ function numeroInternational(saisi: string): string {
                     @if (r.champs_ecartes?.includes(c.champ)) {
                       <span class="text-texte-2"> (non repris)</span>
                     }
-                    @if (c.champ === 'position') {
+                    @if (c.champ === 'position' && r.position) {
                       <span class="font-normal text-texte-2">
                         (à {{ r.precision_m }} m près{{
                           c.ecart_m !== undefined

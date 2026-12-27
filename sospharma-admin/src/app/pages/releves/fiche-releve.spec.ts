@@ -139,6 +139,23 @@ describe('FicheReleve', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it('dit pourquoi un ancien envoi n’a plus ni photo ni position', async () => {
+    await ouvrir(
+      miseAJour({
+        statut: 'valide',
+        position: null,
+        precision_m: null,
+        photos: [],
+        comparaison: [],
+        traite_le: '2026-12-27T10:00:00Z',
+        donnees_effacees_le: '2027-12-28T03:45:00Z',
+      }),
+    );
+    expect(racine().textContent).toContain('Photo d’origine et position effacées le');
+    expect(racine().textContent).not.toContain('Aucune photo reçue');
+    expect(racine().textContent).not.toContain('Voir sur la carte');
+  });
+
   it('demande l’adresse avant de créer, puis n’envoie que les corrections', async () => {
     await ouvrir(releve());
     bouton('Valider et créer la fiche')!.click();
