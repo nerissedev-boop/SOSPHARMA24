@@ -103,6 +103,33 @@ export const CHAMPS_RELEVE: Record<string, string> = {
   position: 'Position',
 };
 
+/** Alertes d'un relevé : la phrase de la page, et le signe court de la liste. */
+export const ALERTES_RELEVE: Record<string, { phrase: string; court: string }> = {
+  photo_loin: {
+    phrase: 'Photo prise loin de la position connue de la fiche.',
+    court: 'Photo loin de la fiche',
+  },
+  position_fiche_absente: {
+    phrase: 'La fiche n’a pas encore de position : vérifiez sur la carte celle de la photo.',
+    court: 'Fiche sans position',
+  },
+  hors_zone: {
+    phrase: 'Photo prise en dehors des communes connues.',
+    court: 'Hors des communes',
+  },
+  position_simulee: {
+    phrase: 'Position simulée par une application du téléphone : elle peut être fausse.',
+    court: 'Position simulée',
+  },
+};
+
+/** « 640 m », « 1,2 km ». */
+export function distanceLisible(metres: number): string {
+  return metres < 1000
+    ? `${Math.round(metres)} m`
+    : `${(metres / 1000).toLocaleString('fr', { maximumFractionDigits: 1 })} km`;
+}
+
 export function classeStatutReleve(statut: string): string {
   if (statut === 'valide') return 'pastille-verte';
   return statut === 'rejete' ? 'pastille-grise' : 'pastille-ocre';

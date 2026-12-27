@@ -52,6 +52,8 @@ src/app/
 6. **Fichiers privés** (capture du support) téléchargés avec le jeton puis affichés depuis la mémoire.
 7. **Import de pharmacies** (admin) : choisir la ville (un fichier par ville ; ses communes s'affichent, cliquables pour copier le nom à mettre dans la colonne `commune`) et un CSV, prévisualiser (simulation de l'API, ligne par ligne : à créer, mise à jour avec les champs qui changent, déjà à jour, ambiguë, erreur), puis enregistrer. Les lignes ambiguës ou en erreur sont laissées de côté. Un modèle de fichier se télécharge depuis l'écran.
 8. **Liste de garde officielle** : coller le texte, relire (filtre « À relire » par défaut : tout sauf les fiches trouvées sans alerte), simuler, puis importer. L'import ne crée que des brouillons, à contrôler et publier depuis la fiche du tour.
+9. **Liste avec recherche** (`ui/liste-recherche.ts`, 26 déc.) pour choisir une ville, une commune ou une pharmacie, à la place des longs `<select>`. Composant maison plutôt que PrimeNG : la version 21 est sous licence MIT, mais la 22 exige une clé de licence, et son style serait à refaire. Les listes courtes (statut, rôle, période) restent des `<select>`.
+10. **Mise à jour d'une fiche par un usager** (26 déc.) : l'équipe coche ce qui est reporté sur la fiche, le reste part dans `ecarter`. Tout est coché d'avance, sauf la position d'un usager : elle ne l'est que si la fiche n'en a pas, ou si elle est approximative et à 100 m au plus. Même règle quand une proposition est rattachée à une fiche existante. Tant que l'API ne renvoie pas `champs_ecartes`, le choix n'est pas proposé.
 
 ## Fait et vérifié
 
@@ -65,5 +67,5 @@ src/app/
 - Import de pharmacies : simulation essayée sur la base locale (Abidjan) le 31 oct. 2026 ; l'enregistrement n'est vérifié que par les tests de l'API.
 - Aucune autre action d'écriture n'a été essayée contre l'API locale : enregistrer une fiche, des horaires, publier un tour, clôturer un signalement, créer un compte, importer pour de vrai.
 - Relevés (`/releves`, 26 déc. 2026) : écran testé avec une API simulée seulement ; à essayer avec un vrai relevé et ses photos. La correction porte sur le nom, l'adresse, le quartier et les numéros, pas sur les horaires ni les assurances.
-- Écrans absents : assurances et propositions d'assurances, territoire (pays, villes, communes, import GeoJSON), import CSV des tours, création d'une pharmacie à la main, rattachement pharmacien ↔ pharmacie, journal des notifications.
+- Écrans absents : assurances et propositions d'assurances, territoire (pays, communes, import GeoJSON ; les villes se créent et se modifient dans l'écran Villes et depuis l'import d'une liste de garde), import CSV des tours, création d'une pharmacie à la main, rattachement pharmacien ↔ pharmacie, journal des notifications.
 - Hébergement o2switch : servir `index.html` pour toutes les adresses (règle de réécriture `.htaccess`), sinon un rechargement sur `/pharmacies` donne une 404.

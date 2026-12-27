@@ -6,7 +6,7 @@ import { LOCALE_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../../environments/environment';
-import { ReleveDetail } from '../../noyau/types';
+import { Pharmacie, ReleveDetail } from '../../noyau/types';
 import { FicheReleve } from './fiche-releve';
 
 registerLocaleData(localeFr);
@@ -41,6 +41,40 @@ function releve(autres: Partial<ReleveDetail> = {}): ReleveDetail {
   };
 }
 
+/** Mise à jour envoyée par un usager : façade, position et horaires. */
+function miseAJour(autres: Partial<ReleveDetail> = {}): ReleveDetail {
+  const samedi = { jour: 6, ouverture: '08:00', fermeture: '13:00' };
+  return releve({
+    type: 'mise_a_jour',
+    champs: {},
+    pharmacie_nom: 'Pharmacie du Marché',
+    pharmacie: {
+      id: 'ph_marche',
+      nom: 'Pharmacie du Marché',
+      actif: true,
+      photo_facade: 'https://api.test/facade.jpg',
+    },
+    champs_ecartes: [],
+    alertes: [],
+    comparaison: [
+      {
+        champ: 'horaires',
+        avant: [{ jour: 1, ouverture: '08:00', fermeture: '19:00' }, samedi],
+        apres: [{ jour: 1, ouverture: '08:00', fermeture: '20:00' }, samedi],
+        modifie: true,
+      },
+      {
+        champ: 'position',
+        avant: { lat: 5.36, lng: -4.01 },
+        apres: { lat: 5.35, lng: -4.01 },
+        modifie: true,
+        ecart_m: 640,
+      },
+    ],
+    ...autres,
+  });
+}
+
 describe('FicheReleve', () => {
   let fixture: ComponentFixture<FicheReleve>;
   let http: HttpTestingController;
@@ -62,6 +96,21 @@ describe('FicheReleve', () => {
       .forEach((q) => q.flush(new Blob(['x'], { type: 'image/jpeg' })));
     await stable();
   }
+
+  /** Ouvre une mise à jour d'usager, avec la position que l'API donne à la fiche visée. */
+  async function ouvrirMiseAJour(
+    r: ReleveDetail,
+    fiche: Pick<Pharmacie, 'position' | 'position_confirmee_le'>,
+  ): Promise<void> {
+    await ouvrir(r);
+    http
+      .expectOne(`${environment.apiUrl}/admin/pharmacies/ph_marche`)
+      .flush({ success: true, data: fiche });
+    await stable();
+  }
+
+  const caseReprendre = (champ: string) =>
+    racine().querySelector<HTMLInputElement>(`input[name="reprendre-${champ}"]`)!;
 
   function saisir(id: string, valeur: string): void {
     const champ = racine().querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)!;
@@ -175,5 +224,116 @@ describe('FicheReleve', () => {
     await stable();
     expect(racine().textContent).toContain('Ce relevé a déjà été traité.');
     expect(bouton('Rejeter le relevé')).toBeDefined();
+  });
+
+  it('explique les alertes et montre la façade actuelle à côté de la nouvelle', async () => {
+    await ouvrirMiseAJour(
+      miseAJour({
+        ecart_fiche_m: 640,
+        alertes: ['photo_loin', 'position_simulee', 'autres_en_attente'],
+        autres_en_attente: [{ id: 're_2', origine: 'agent', releve_le: '2026-12-21T09:00:00Z' }],
+      }),
+      { position: { lat: 5.36, lng: -4.01 }, position_confirmee_le: null },
+    );
+    expect(racine().querySelector('h1')?.textContent).toBe('Pharmacie du Marché');
+    expect(racine().textContent).toContain(
+      'Photo prise à 640 m de la position connue de la fiche.',
+    );
+    expect(racine().textContent).toContain('Position simulée');
+    expect(racine().querySelector('a[href="/releves/re_2"]')?.textContent).toContain(
+      'Agent terrain',
+    );
+    const legendes = [...racine().querySelectorAll('figcaption')].map((l) => l.textContent?.trim());
+    expect(legendes).toEqual(['Façade actuelle', 'Nouvelle façade']);
+    expect(racine().querySelector('#champ-telephone')).toBeNull();
+  });
+
+  it('n’envoie que les champs décochés, et dit sur le bouton ce qui change', async () => {
+    await ouvrirMiseAJour(miseAJour(), {
+      position: { lat: 5.36, lng: -4.01 },
+      position_confirmee_le: null,
+    });
+    expect(caseReprendre('position').checked).toBe(false);
+    expect(bouton('Valider et mettre à jour la façade et les horaires')).toBeDefined();
+
+    caseReprendre('horaires').click();
+    await stable();
+    bouton('Valider et mettre à jour la façade')!.click();
+    expect(http.expectOne(`${adresse}/valider`).request.body).toEqual({
+      ecarter: ['position', 'horaires'],
+    });
+  });
+
+  it('ne valide pas si rien n’est coché', async () => {
+    await ouvrirMiseAJour(miseAJour(), { position: null, position_confirmee_le: null });
+    for (const c of ['facade', 'position', 'horaires']) caseReprendre(c).click();
+    await stable();
+    expect((bouton('Valider et mettre à jour') as HTMLButtonElement).disabled).toBe(true);
+    expect(racine().textContent).toContain('Rien n’est coché');
+  });
+
+  it.each([
+    ['absente', null, null, 640, true],
+    ['approximative, à 100 m', { lat: 5.36, lng: -4.01 }, null, 100, true],
+    ['approximative, à 101 m', { lat: 5.36, lng: -4.01 }, null, 101, false],
+    ['confirmée sur place', { lat: 5.36, lng: -4.01 }, '2026-12-01T10:00:00Z', 20, false],
+  ])('position de la fiche %s', async (_, position, confirmee, ecart, cochee) => {
+    const r = miseAJour();
+    r.comparaison[1].ecart_m = ecart;
+    await ouvrirMiseAJour(r, { position, position_confirmee_le: confirmee });
+    expect(caseReprendre('position').checked).toBe(cochee);
+  });
+
+  it('laisse la position décochée si la fiche ne se lit pas', async () => {
+    await ouvrir(miseAJour());
+    http
+      .expectOne(`${environment.apiUrl}/admin/pharmacies/ph_marche`)
+      .flush(null, { status: 500, statusText: 'Erreur' });
+    await stable();
+    expect(caseReprendre('position').checked).toBe(false);
+  });
+
+  it('reprend tout le relevé d’un agent par défaut', async () => {
+    await ouvrir(
+      miseAJour({ origine: 'agent', agent: { id: 'us_1', nom: 'Awa' }, appareil: null }),
+    );
+    expect(caseReprendre('position').checked).toBe(true);
+    bouton('Valider et mettre à jour la façade, la position et les horaires')!.click();
+    expect(http.expectOne(`${adresse}/valider`).request.body).toEqual({});
+  });
+
+  it('compte sur le bouton une adresse ajoutée par l’équipe', async () => {
+    await ouvrir(
+      miseAJour({ origine: 'agent', agent: { id: 'us_1', nom: 'Awa' }, appareil: null }),
+    );
+    caseReprendre('horaires').click();
+    saisir('champ-adresse', 'Face au marché');
+    await stable();
+    bouton('Valider et mettre à jour la façade, la position et l’adresse')!.click();
+    expect(http.expectOne(`${adresse}/valider`).request.body).toEqual({
+      corrections: { adresse: 'Face au marché' },
+      ecarter: ['horaires'],
+    });
+  });
+
+  it('ne propose pas de choix à une API qui ne connaît pas « ecarter »', async () => {
+    await ouvrir(miseAJour({ champs_ecartes: undefined, alertes: undefined }));
+    expect(caseReprendre('position')).toBeNull();
+    expect(bouton('Valider et mettre à jour')).toBeDefined();
+  });
+
+  it('montre les horaires jour par jour, seuls les jours changés en évidence', async () => {
+    await ouvrirMiseAJour(miseAJour(), { position: null, position_confirmee_le: null });
+    const jours = [...racine().querySelectorAll('tbody td:last-child div')];
+    expect(jours.map((j) => j.textContent?.trim())).toEqual([
+      'Lundi : 08:00 à 20:00',
+      'Mardi : fermée',
+      'Mercredi : fermée',
+      'Jeudi : fermée',
+      'Vendredi : fermée',
+      'Samedi : 08:00 à 13:00',
+      'Dimanche : fermée',
+    ]);
+    expect(jours.filter((j) => !j.classList.contains('font-normal'))).toHaveLength(1);
   });
 });

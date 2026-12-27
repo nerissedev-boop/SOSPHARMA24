@@ -5,10 +5,12 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService, messageErreur } from '../../noyau/api.service';
 import {
+  ALERTES_RELEVE,
   ORIGINES_RELEVE,
   STATUTS_RELEVE,
   TYPES_RELEVE,
   classeStatutReleve,
+  distanceLisible,
   libelle,
 } from '../../noyau/libelles';
 import { SessionService } from '../../noyau/session.service';
@@ -16,11 +18,12 @@ import { TerritoireService } from '../../noyau/territoire.service';
 import { Pagination, Releve } from '../../noyau/types';
 import { EtatChargement } from '../../ui/chargement';
 import { PaginationListe } from '../../ui/pagination';
+import { ListeRecherche } from '../../ui/liste-recherche';
 
 /** File des relevés : agents terrain et propositions des usagers. On traite sur la page du relevé. */
 @Component({
   selector: 'app-releves',
-  imports: [FormsModule, RouterLink, DatePipe, PaginationListe, EtatChargement],
+  imports: [FormsModule, RouterLink, DatePipe, PaginationListe, EtatChargement, ListeRecherche],
   template: `
     <h1>Relevés</h1>
     <p class="mt-1 text-sm text-texte-2">
@@ -65,18 +68,15 @@ import { PaginationListe } from '../../ui/pagination';
         }
       </select>
       @if (session.estAdmin()) {
-        <select
+        <app-liste-recherche
           name="ville"
-          aria-label="Ville"
-          class="champ max-w-xs"
+          libelle="Ville"
+          class="max-w-xs"
+          choixVide="Toutes les villes"
+          [options]="territoire.villes()"
           [(ngModel)]="ville"
-          (change)="charger(1)"
-        >
-          <option value="">Toutes les villes</option>
-          @for (v of territoire.villes(); track v.id) {
-            <option [value]="v.id">{{ v.nom }}</option>
-          }
-        </select>
+          (ngModelChange)="charger(1)"
+        />
       }
     </div>
 
@@ -100,15 +100,31 @@ import { PaginationListe } from '../../ui/pagination';
                   <a
                     [routerLink]="['/releves', r.id]"
                     class="font-medium text-marque-fonce hover:underline"
-                    >{{ r.champs.nom || 'Relevé sans nom' }}</a
+                    >{{ r.champs.nom || r.pharmacie_nom || 'Relevé sans nom' }}</a
                   >
                   @if (r.champs.adresse) {
                     <div class="text-xs text-texte-2">{{ r.champs.adresse }}</div>
                   }
+                  @if (r.alertes?.length) {
+                    <div class="mt-1 flex flex-wrap gap-1">
+                      @for (a of r.alertes; track a) {
+                        <span class="pastille-ocre">{{ alerte(a, r) }}</span>
+                      }
+                    </div>
+                  }
                 </td>
-                <td class="whitespace-nowrap">{{ texteType(r.type) }}</td>
+                <td class="whitespace-nowrap">
+                  <span [class.pastille-grise]="r.type === 'mise_a_jour'">{{
+                    texteType(r.type)
+                  }}</span>
+                </td>
                 <td class="whitespace-nowrap">{{ r.ville?.nom ?? '—' }}</td>
-                <td>{{ r.agent?.nom ?? texteOrigine(r.origine) }}</td>
+                <td>
+                  {{ texteOrigine(r.origine) }}
+                  @if (r.agent) {
+                    <div class="text-xs text-texte-2">{{ r.agent.nom }}</div>
+                  }
+                </td>
                 <td class="whitespace-nowrap tabular-nums">
                   {{ r.recu_le | date: 'd MMM y, HH:mm' }}
                 </td>
@@ -172,6 +188,13 @@ export class Releves implements OnInit {
 
   protected texteOrigine(o: string): string {
     return libelle(ORIGINES_RELEVE, o);
+  }
+
+  protected alerte(code: string, r: Releve): string {
+    if (code === 'photo_loin' && r.ecart_fiche_m) {
+      return `Photo à ${distanceLisible(r.ecart_fiche_m)} de la fiche`;
+    }
+    return ALERTES_RELEVE[code]?.court ?? code;
   }
 
   protected async charger(page: number): Promise<void> {
